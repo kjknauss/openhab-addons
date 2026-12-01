@@ -65,8 +65,8 @@
 		<label>Screen</label>
 		<description>Turns the screen on or off</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Power</tag>
+			<point>Switch</point>
+			<property>Power</property>
 		</tags>
 	</channel-type>
 
@@ -75,7 +75,7 @@
 		<label>Screensaver</label>
 		<description>Starts or stops the Fully Kiosk screensaver</description>
 		<tags>
-			<tag>Switch</tag>
+			<point>Switch</point>
 		</tags>
 	</channel-type>
 
@@ -84,8 +84,8 @@
 		<label>Screen Brightness</label>
 		<description>Brightness of the screen</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Brightness</tag>
+			<point>Control</point>
+			<property>Brightness</property>
 		</tags>
 	</channel-type>
 
@@ -118,8 +118,8 @@
 		<description>Battery charge level</description>
 		<category>Battery</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Energy</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" min="0" max="100" pattern="%.0f %%"/>
 	</channel-type>
@@ -130,8 +130,8 @@
 		<description>Temperature of the device battery</description>
 		<category>Temperature</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Temperature</tag>
+			<point>Measurement</point>
+			<property>Temperature</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -141,8 +141,8 @@
 		<label>Plugged In</label>
 		<description>Whether the device is connected to a power source</description>
 		<tags>
-			<tag>Status</tag>
-			<tag>Power</tag>
+			<point>Status</point>
+			<property>Power</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -167,7 +167,7 @@
 		<label>Kiosk Mode</label>
 		<description>Whether kiosk mode is active</description>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -177,7 +177,7 @@
 		<label>Kiosk Locked</label>
 		<description>Locks or unlocks kiosk mode</description>
 		<tags>
-			<tag>Switch</tag>
+			<point>Switch</point>
 		</tags>
 	</channel-type>
 
@@ -186,7 +186,7 @@
 		<label>Maintenance Mode</label>
 		<description>Enables or disables the Fully Kiosk maintenance mode</description>
 		<tags>
-			<tag>Switch</tag>
+			<point>Switch</point>
 		</tags>
 	</channel-type>
 
@@ -195,7 +195,7 @@
 		<label>Motion Detection</label>
 		<description>Enables or disables camera motion detection</description>
 		<tags>
-			<tag>Switch</tag>
+			<point>Switch</point>
 		</tags>
 	</channel-type>
 
@@ -204,8 +204,8 @@
 		<label>Screensaver Brightness</label>
 		<description>Brightness of the screen while the screensaver is running</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Brightness</tag>
+			<point>Control</point>
+			<property>Brightness</property>
 		</tags>
 	</channel-type>
 
@@ -228,7 +228,7 @@
 		<label>Device Admin</label>
 		<description>Whether Fully Kiosk has device administrator permission</description>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
