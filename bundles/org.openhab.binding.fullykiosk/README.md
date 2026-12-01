@@ -87,5 +87,5 @@ Thing fullykiosk:device:hallway "Hallway Tablet" [ hostname="192.168.1.50", pass
 Switch HallwayTablet_Screen "Hallway Tablet Screen" { channel="fullykiosk:device:hallway:screen" }
 Dimmer HallwayTablet_Brightness "Hallway Tablet Brightness [%d %%]" { channel="fullykiosk:device:hallway:screen-brightness" }
 String HallwayTablet_Url "Hallway Tablet Page [%s]" { channel="fullykiosk:device:hallway:url" }
-Number:Dimensionless HallwayTablet_Battery "Hallway Tablet Battery [%d %%]" { channel="fullykiosk:device:hallway:battery-level" }
+Number:Dimensionless HallwayTablet_Battery "Hallway Tablet Battery [%d %%]" { channel="fullykiosk:device:hallway:battery-level", unit="%" }
 ```
