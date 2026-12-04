@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="adguardhome"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+
+	<thing-type id="server">
+		<label>AdGuard Home Server</label>
+		<description>An AdGuard Home network-wide ad and tracker blocking DNS server</description>
+		<semantic-equipment-tag>NetworkAppliance</semantic-equipment-tag>
+
+		<channels>
+			<channel id="protection" typeId="protection"/>
+			<channel id="protection-pause" typeId="protection-pause"/>
+			<channel id="filtering" typeId="filtering"/>
+			<channel id="safe-browsing" typeId="safe-browsing"/>
+			<channel id="parental-control" typeId="parental-control"/>
+			<channel id="safe-search" typeId="safe-search"/>
+			<channel id="query-log" typeId="query-log"/>
+			<channel id="action" typeId="action"/>
+			<channel id="dns-queries" typeId="dns-queries"/>
+			<channel id="blocked-queries" typeId="blocked-queries"/>
+			<channel id="blocked-ratio" typeId="blocked-ratio"/>
+			<channel id="safe-browsing-blocked" typeId="safe-browsing-blocked"/>
+			<channel id="parental-blocked" typeId="parental-blocked"/>
+			<channel id="safe-search-enforced" typeId="safe-search-enforced"/>
+			<channel id="average-processing-time" typeId="average-processing-time"/>
+			<channel id="rules-count" typeId="rules-count"/>
+			<channel id="running" typeId="running"/>
+			<channel id="latest-version" typeId="latest-version"/>
+			<channel id="update-available" typeId="update-available"/>
+		</channels>
+
+		<config-description>
+			<parameter name="hostname" type="text" required="true">
+				<context>network-address</context>
+				<label>Hostname</label>
+				<description>Hostname or IP address of the AdGuard Home server</description>
+			</parameter>
+			<parameter name="port" type="integer" min="1" max="65535">
+				<label>Port</label>
+				<description>Port of the AdGuard Home web interface</description>
+				<default>80</default>
+			</parameter>
+			<parameter name="useHttps" type="boolean">
+				<label>Use HTTPS</label>
+				<description>Connect to the web interface using HTTPS. The server needs a certificate trusted by openHAB.</description>
+				<default>false</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="username" type="text">
+				<label>Username</label>
+				<description>Username of an AdGuard Home user</description>
+			</parameter>
+			<parameter name="password" type="text">
+				<context>password</context>
+				<label>Password</label>
+				<description>Password of the AdGuard Home user</description>
+			</parameter>
+			<parameter name="refreshInterval" type="integer" unit="s" min="5">
+				<label>Refresh Interval</label>
+				<description>Interval in seconds between polls of the server</description>
+				<default>30</default>
+				<advanced>true</advanced>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<channel-type id="protection">
+		<item-type>Switch</item-type>
+		<label>Protection</label>
+		<description>Enables or disables all AdGuard Home protection</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="protection-pause">
+		<item-type unitHint="min">Number:Time</item-type>
+		<label>Protection Pause</label>
+		<description>Remaining time protection is paused. Send a duration to pause protection for that time, or 0 to
+			resume it.</description>
+		<tags>
+			<point>Control</point>
+			<property>Duration</property>
+		</tags>
+		<state min="0" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="filtering">
+		<item-type>Switch</item-type>
+		<label>Filtering</label>
+		<description>Enables or disables blocking by the configured filter lists</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="safe-browsing">
+		<item-type>Switch</item-type>
+		<label>Safe Browsing</label>
+		<description>Enables or disables blocking of malware and phishing domains</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="parental-control">
+		<item-type>Switch</item-type>
+		<label>Parental Control</label>
+		<description>Enables or disables blocking of adult content domains</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="safe-search">
+		<item-type>Switch</item-type>
+		<label>Safe Search</label>
+		<description>Enables or disables enforcing safe search on supported search engines</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="query-log" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Query Log</label>
+		<description>Enables or disables logging of DNS queries</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-use-global-settings" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Use Global Settings</label>
+		<description>Whether a client configured in AdGuard Home uses the global protection settings</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-filtering" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Filtering</label>
+		<description>Enables or disables filtering for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-safe-browsing" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Safe Browsing</label>
+		<description>Enables or disables safe browsing for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-parental-control" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Parental Control</label>
+		<description>Enables or disables parental control for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-safe-search" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Safe Search</label>
+		<description>Enables or disables safe search for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="action">
+		<item-type>String</item-type>
+		<label>Action</label>
+		<description>Triggers a one-time action on the server</description>
+		<command>
+			<options>
+				<option value="refreshFilters">Refresh Filter Lists</option>
+				<option value="clearDnsCache">Clear DNS Cache</option>
+				<option value="checkForUpdate">Check for Update</option>
+			</options>
+		</command>
+		<autoUpdatePolicy>veto</autoUpdatePolicy>
+	</channel-type>
+
+	<channel-type id="dns-queries">
+		<item-type>Number</item-type>
+		<label>DNS Queries</label>
+		<description>Number of DNS queries in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="blocked-queries">
+		<item-type>Number</item-type>
+		<label>Blocked Queries</label>
+		<description>Number of DNS queries blocked by filter lists in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="blocked-ratio">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Blocked Ratio</label>
+		<description>Share of DNS queries blocked by filter lists in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" min="0" max="100" pattern="%.1f %%"/>
+	</channel-type>
+
+	<channel-type id="safe-browsing-blocked">
+		<item-type>Number</item-type>
+		<label>Safe Browsing Blocked</label>
+		<description>Number of requests blocked by safe browsing in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="parental-blocked">
+		<item-type>Number</item-type>
+		<label>Parental Control Blocked</label>
+		<description>Number of requests blocked by parental control in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="safe-search-enforced">
+		<item-type>Number</item-type>
+		<label>Safe Search Enforced</label>
+		<description>Number of searches where safe search was enforced in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="average-processing-time">
+		<item-type unitHint="ms">Number:Time</item-type>
+		<label>Average Processing Time</label>
+		<description>Average time the server took to answer a DNS query in the statistics period</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Duration</property>
+		</tags>
+		<state readOnly="true" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="rules-count" advanced="true">
+		<item-type>Number</item-type>
+		<label>Rules Count</label>
+		<description>Number of rules in all enabled blocklists</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="running" advanced="true">
+		<item-type>Switch</item-type>
+		<label>DNS Server Running</label>
+		<description>Whether the DNS server is running</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="latest-version" advanced="true">
+		<item-type>String</item-type>
+		<label>Latest Version</label>
+		<description>Latest AdGuard Home version reported by the update check</description>
+		<tags>
+			<point>Status</point>
+			<property>Info</property>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="update-available" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Update Available</label>
+		<description>Whether a newer AdGuard Home version is available</description>
+		<tags>
+			<point>Status</point>
+			<property>Info</property>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+</thing:thing-descriptions>
