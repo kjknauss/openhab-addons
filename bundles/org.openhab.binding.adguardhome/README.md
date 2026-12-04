@@ -82,18 +82,31 @@ The update check is repeated at most once per hour, unless `checkForUpdate` is s
 
 ### Client Channels
 
-For each client added under _Settings → Client settings_ in AdGuard Home, the binding adds a `Switch` channel that enables or disables filtering for that client.
-Its ID is derived from the client name, for example `client-kid-tablet` for a client named "Kid Tablet", and its label is the client name followed by "Filtering".
+For each client added under _Settings → Client settings_ in AdGuard Home, the binding adds these `Switch` channels.
+All of them are advanced channels.
+
+| Channel suffix         | Label suffix          | Description                                                       |
+|------------------------|-----------------------|-------------------------------------------------------------------|
+| `-use-global-settings` | `Use Global Settings` | Whether the client uses the global protection settings            |
+| _(none)_               | `Filtering`           | Enables or disables blocking by the filter lists for the client   |
+| `-safe-browsing`       | `Safe Browsing`       | Enables or disables blocking of malware and phishing domains      |
+| `-parental-control`    | `Parental Control`    | Enables or disables blocking of adult content domains             |
+| `-safe-search`         | `Safe Search`         | Enables or disables enforcing safe search on search engines       |
+
+The channel IDs are derived from the client name, for example `client-kid-tablet` (filtering) and `client-kid-tablet-safe-search` for a client named "Kid Tablet".
+The labels are the client name followed by the label suffix, for example "Kid Tablet Safe Search".
 The binding adds and removes these channels when clients are added or removed in AdGuard Home.
-Renaming a client in AdGuard Home replaces its channel, so its items must be linked again.
-Clients that AdGuard Home only knows from DNS traffic or DHCP have no settings of their own and get no channel.
+Renaming a client in AdGuard Home replaces its channels, so its items must be linked again.
+Clients that AdGuard Home only knows from DNS traffic or DHCP have no settings of their own and get no channels.
 
 For example, global protection can stay on for the children's devices while filtering is turned off for a parent's device.
 
-- If the client uses the global settings, the channel shows the global `filtering` state.
-- Switching it to the other state turns off _Use global settings_ for the client and copies the current global safe browsing, parental control and safe search settings to it, so that only filtering changes.
-- If the client has its own settings, only its _Filter requests_ setting is changed.
-- To return a client to the global settings, use the AdGuard Home web interface.
+- If the client uses the global settings, its filtering, safe browsing, parental control and safe search channels show the global states.
+- Switching one of them to the other state turns off _Use global settings_ for the client and copies the current global filtering, safe browsing, parental control and safe search settings to it, so that only the switched setting changes.
+- If the client has its own settings, only the switched setting is changed.
+  The search engines selected for safe search are kept.
+- Turning `-use-global-settings` on makes the client use the global settings again.
+- Turning `-use-global-settings` off copies the current global settings to the client, replacing the settings it had before, so its protection does not change until one of its other channels is switched.
 
 ## Rule Actions
 

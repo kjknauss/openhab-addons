@@ -57,9 +57,20 @@ public class AdGuardHomeBindingConstants {
     // Client channels, created dynamically for each persistent client configured in AdGuard Home
     public static final ChannelTypeUID CHANNEL_TYPE_CLIENT_FILTERING = new ChannelTypeUID(BINDING_ID,
             "client-filtering");
+    public static final ChannelTypeUID CHANNEL_TYPE_CLIENT_SAFE_BROWSING = new ChannelTypeUID(BINDING_ID,
+            "client-safe-browsing");
+    public static final ChannelTypeUID CHANNEL_TYPE_CLIENT_PARENTAL_CONTROL = new ChannelTypeUID(BINDING_ID,
+            "client-parental-control");
+    public static final ChannelTypeUID CHANNEL_TYPE_CLIENT_SAFE_SEARCH = new ChannelTypeUID(BINDING_ID,
+            "client-safe-search");
+    public static final ChannelTypeUID CHANNEL_TYPE_CLIENT_USE_GLOBAL_SETTINGS = new ChannelTypeUID(BINDING_ID,
+            "client-use-global-settings");
     public static final String CLIENT_CHANNEL_PREFIX = "client-";
     /** Channel property holding the AdGuard Home name of the client a client channel belongs to. */
     public static final String PROPERTY_CLIENT_NAME = "clientName";
+    // Fields of the client objects of the AdGuard Home API
+    public static final String FIELD_USE_GLOBAL_SETTINGS = "use_global_settings";
+    public static final String FIELD_SAFE_SEARCH = "safe_search";
 
     // Values of the action channel
     public static final String ACTION_REFRESH_FILTERS = "refreshFilters";

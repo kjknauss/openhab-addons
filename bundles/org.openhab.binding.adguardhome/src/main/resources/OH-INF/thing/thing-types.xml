@@ -138,10 +138,50 @@
 		</tags>
 	</channel-type>
 
-	<channel-type id="client-filtering">
+	<channel-type id="client-use-global-settings" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Use Global Settings</label>
+		<description>Whether a client configured in AdGuard Home uses the global protection settings</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-filtering" advanced="true">
 		<item-type>Switch</item-type>
 		<label>Client Filtering</label>
 		<description>Enables or disables filtering for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-safe-browsing" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Safe Browsing</label>
+		<description>Enables or disables safe browsing for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-parental-control" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Parental Control</label>
+		<description>Enables or disables parental control for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
+	<channel-type id="client-safe-search" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Client Safe Search</label>
+		<description>Enables or disables safe search for a client configured in AdGuard Home</description>
 		<tags>
 			<point>Switch</point>
 			<property>Enabled</property>

@@ -198,10 +198,104 @@ class AdGuardHomeHandlerTest {
         JsonObject dad = Objects.requireNonNull(AdGuardHomeHandler.findClient(clients, "Dad's Phone"));
         JsonObject kid = Objects.requireNonNull(AdGuardHomeHandler.findClient(clients, "Kid Tablet"));
 
-        assertEquals(Boolean.TRUE, AdGuardHomeHandler.isClientFilteringEnabled(dad, true));
-        assertEquals(Boolean.FALSE, AdGuardHomeHandler.isClientFilteringEnabled(dad, false));
-        assertNull(AdGuardHomeHandler.isClientFilteringEnabled(dad, null));
-        assertEquals(Boolean.TRUE, AdGuardHomeHandler.isClientFilteringEnabled(kid, false));
+        assertEquals(Boolean.TRUE, AdGuardHomeHandler.getClientState(dad, ClientSetting.FILTERING, true));
+        assertEquals(Boolean.FALSE, AdGuardHomeHandler.getClientState(dad, ClientSetting.FILTERING, false));
+        assertNull(AdGuardHomeHandler.getClientState(dad, ClientSetting.FILTERING, null));
+        assertEquals(Boolean.TRUE, AdGuardHomeHandler.getClientState(kid, ClientSetting.FILTERING, false));
+    }
+
+    @Test
+    void clientSafetySettingsFollowGlobalSettingWhenUsed() throws AdGuardHomeException {
+        List<JsonObject> clients = AdGuardHomeHandler.parseClients(CLIENTS_JSON);
+        JsonObject dad = Objects.requireNonNull(AdGuardHomeHandler.findClient(clients, "Dad's Phone"));
+        JsonObject kid = Objects.requireNonNull(AdGuardHomeHandler.findClient(clients, "Kid Tablet"));
+
+        for (ClientSetting setting : List.of(ClientSetting.SAFE_BROWSING, ClientSetting.PARENTAL_CONTROL,
+                ClientSetting.SAFE_SEARCH)) {
+            assertEquals(Boolean.TRUE, AdGuardHomeHandler.getClientState(dad, setting, true), setting.name());
+            assertNull(AdGuardHomeHandler.getClientState(dad, setting, null), setting.name());
+            assertEquals(Boolean.TRUE, AdGuardHomeHandler.getClientState(kid, setting, false), setting.name());
+        }
+        assertEquals(Boolean.TRUE, AdGuardHomeHandler.getClientState(dad, ClientSetting.USE_GLOBAL_SETTINGS, false));
+        assertEquals(Boolean.FALSE, AdGuardHomeHandler.getClientState(kid, ClientSetting.USE_GLOBAL_SETTINGS, true));
+    }
+
+    private static final AdGuardHomeHandler.GlobalSettings GLOBAL = new AdGuardHomeHandler.GlobalSettings(true, true,
+            false, new JsonObject());
+
+    private static JsonObject client(String name) throws AdGuardHomeException {
+        return Objects
+                .requireNonNull(AdGuardHomeHandler.findClient(AdGuardHomeHandler.parseClients(CLIENTS_JSON), name));
+    }
+
+    @Test
+    void ownSettingChangesOnlyThatSetting() throws AdGuardHomeException {
+        JsonObject kid = client("Kid Tablet");
+
+        JsonObject data = Objects
+                .requireNonNull(AdGuardHomeHandler.withClientSetting(kid, ClientSetting.SAFE_BROWSING, false, null));
+        assertFalse(data.get("safebrowsing_enabled").getAsBoolean());
+        assertTrue(data.get("parental_enabled").getAsBoolean());
+        assertTrue(data.get("filtering_enabled").getAsBoolean());
+        assertFalse(data.get("use_global_settings").getAsBoolean());
+
+        data = Objects
+                .requireNonNull(AdGuardHomeHandler.withClientSetting(kid, ClientSetting.PARENTAL_CONTROL, false, null));
+        assertFalse(data.get("parental_enabled").getAsBoolean());
+        assertTrue(data.get("safebrowsing_enabled").getAsBoolean());
+
+        data = Objects
+                .requireNonNull(AdGuardHomeHandler.withClientSetting(kid, ClientSetting.SAFE_SEARCH, false, null));
+        JsonObject safeSearch = data.getAsJsonObject("safe_search");
+        assertFalse(safeSearch.get("enabled").getAsBoolean());
+        // The search engine options of safe search are kept.
+        assertTrue(safeSearch.get("google").getAsBoolean());
+
+        assertEquals(kid.size(), data.size());
+        // The client read from the server must not be modified.
+        assertTrue(kid.getAsJsonObject("safe_search").get("enabled").getAsBoolean());
+    }
+
+    @Test
+    void unchangedSettingSendsNothing() throws AdGuardHomeException {
+        assertNull(AdGuardHomeHandler.withClientSetting(client("Kid Tablet"), ClientSetting.SAFE_SEARCH, true, null));
+        // Dad's Phone uses the global settings, where safe browsing is on.
+        assertNull(
+                AdGuardHomeHandler.withClientSetting(client("Dad's Phone"), ClientSetting.SAFE_BROWSING, true, GLOBAL));
+        assertNull(AdGuardHomeHandler.withClientSetting(client("Dad's Phone"), ClientSetting.USE_GLOBAL_SETTINGS, true,
+                null));
+        assertNull(AdGuardHomeHandler.withClientSetting(client("Kid Tablet"), ClientSetting.USE_GLOBAL_SETTINGS, false,
+                null));
+    }
+
+    @Test
+    void settingOfGlobalClientSwitchesToOwnSettings() throws AdGuardHomeException {
+        JsonObject data = Objects.requireNonNull(AdGuardHomeHandler.withClientSetting(client("Dad's Phone"),
+                ClientSetting.PARENTAL_CONTROL, true, GLOBAL));
+        assertFalse(data.get("use_global_settings").getAsBoolean());
+        assertTrue(data.get("parental_enabled").getAsBoolean());
+        // The other settings take over the global values.
+        assertTrue(data.get("filtering_enabled").getAsBoolean());
+        assertTrue(data.get("safebrowsing_enabled").getAsBoolean());
+    }
+
+    @Test
+    void useGlobalSettingsSwitch() throws AdGuardHomeException {
+        JsonObject own = Objects.requireNonNull(AdGuardHomeHandler.withClientSetting(client("Dad's Phone"),
+                ClientSetting.USE_GLOBAL_SETTINGS, false, GLOBAL));
+        assertFalse(own.get("use_global_settings").getAsBoolean());
+        // Turning the global settings off keeps the effective protection by copying the global values.
+        assertTrue(own.get("filtering_enabled").getAsBoolean());
+        assertTrue(own.get("safebrowsing_enabled").getAsBoolean());
+        assertFalse(own.get("parental_enabled").getAsBoolean());
+
+        JsonObject kid = client("Kid Tablet");
+        JsonObject global = Objects.requireNonNull(
+                AdGuardHomeHandler.withClientSetting(kid, ClientSetting.USE_GLOBAL_SETTINGS, true, null));
+        assertTrue(global.get("use_global_settings").getAsBoolean());
+        // The client's own settings are kept for when it stops using the global settings again.
+        assertEquals(kid.get("safe_search"), global.get("safe_search"));
+        assertEquals(kid.size(), global.size());
     }
 
     @Test
@@ -210,7 +304,8 @@ class AdGuardHomeHandlerTest {
                 AdGuardHomeHandler.findClient(AdGuardHomeHandler.parseClients(CLIENTS_JSON), "Dad's Phone"));
         JsonObject globalSafeSearch = AdGuardHomeHandler.parseObject("{\"enabled\":true,\"bing\":true}");
 
-        JsonObject data = AdGuardHomeHandler.withOwnSettings(dad, false, true, false, globalSafeSearch);
+        JsonObject data = AdGuardHomeHandler.withOwnSettings(dad,
+                new AdGuardHomeHandler.GlobalSettings(false, true, false, globalSafeSearch));
 
         assertFalse(data.get("use_global_settings").getAsBoolean());
         assertFalse(data.get("filtering_enabled").getAsBoolean());
@@ -237,6 +332,16 @@ class AdGuardHomeHandlerTest {
         assertEquals("client-kid-tablet-2", ids.get("kid-tablet"));
         assertEquals("client-client", ids.get(cyrillic));
         assertEquals(List.of("Dad's Phone", "Kid Tablet", "kid-tablet", cyrillic), List.copyOf(ids.keySet()));
+    }
+
+    @Test
+    void clientChannelIdsDoNotCollideWithOtherSettingsChannels() {
+        // The safe search channel of "TV" is client-tv-safe-search, so the client "TV Safe Search" needs another ID.
+        Map<String, String> ids = AdGuardHomeHandler.assignClientChannelIds(List.of("TV", "TV Safe Search"), Map.of());
+        assertEquals("client-tv", ids.get("TV"));
+        assertEquals("client-tv-safe-search-2", ids.get("TV Safe Search"));
+        assertEquals("client-tv-safe-search", ClientSetting.SAFE_SEARCH.channelId("client-tv"));
+        assertEquals("client-tv", ClientSetting.FILTERING.channelId("client-tv"));
     }
 
     @Test
