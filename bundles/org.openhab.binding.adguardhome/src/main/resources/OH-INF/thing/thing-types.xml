@@ -71,8 +71,8 @@
 		<label>Protection</label>
 		<description>Enables or disables all AdGuard Home protection</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -82,8 +82,8 @@
 		<description>Remaining time protection is paused. Send a duration to pause protection for that time, or 0 to
 			resume it.</description>
 		<tags>
-			<point>Control</point>
-			<property>Duration</property>
+			<tag>Control</tag>
+			<tag>Duration</tag>
 		</tags>
 		<state min="0" pattern="%.0f %unit%"/>
 	</channel-type>
@@ -93,8 +93,8 @@
 		<label>Filtering</label>
 		<description>Enables or disables blocking by the configured filter lists</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -103,8 +103,8 @@
 		<label>Safe Browsing</label>
 		<description>Enables or disables blocking of malware and phishing domains</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -113,8 +113,8 @@
 		<label>Parental Control</label>
 		<description>Enables or disables blocking of adult content domains</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -123,8 +123,8 @@
 		<label>Safe Search</label>
 		<description>Enables or disables enforcing safe search on supported search engines</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -133,8 +133,8 @@
 		<label>Query Log</label>
 		<description>Enables or disables logging of DNS queries</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -143,8 +143,8 @@
 		<label>Client Use Global Settings</label>
 		<description>Whether a client configured in AdGuard Home uses the global protection settings</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -153,8 +153,8 @@
 		<label>Client Filtering</label>
 		<description>Enables or disables filtering for a client configured in AdGuard Home</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -163,8 +163,8 @@
 		<label>Client Safe Browsing</label>
 		<description>Enables or disables safe browsing for a client configured in AdGuard Home</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -173,8 +173,8 @@
 		<label>Client Parental Control</label>
 		<description>Enables or disables parental control for a client configured in AdGuard Home</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -183,8 +183,8 @@
 		<label>Client Safe Search</label>
 		<description>Enables or disables safe search for a client configured in AdGuard Home</description>
 		<tags>
-			<point>Switch</point>
-			<property>Enabled</property>
+			<tag>Switch</tag>
+			<tag>Enabled</tag>
 		</tags>
 	</channel-type>
 
@@ -207,7 +207,7 @@
 		<label>DNS Queries</label>
 		<description>Number of DNS queries in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -217,7 +217,7 @@
 		<label>Blocked Queries</label>
 		<description>Number of DNS queries blocked by filter lists in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -227,7 +227,7 @@
 		<label>Blocked Ratio</label>
 		<description>Share of DNS queries blocked by filter lists in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" min="0" max="100" pattern="%.1f %%"/>
 	</channel-type>
@@ -237,7 +237,7 @@
 		<label>Safe Browsing Blocked</label>
 		<description>Number of requests blocked by safe browsing in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -247,7 +247,7 @@
 		<label>Parental Control Blocked</label>
 		<description>Number of requests blocked by parental control in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -257,7 +257,7 @@
 		<label>Safe Search Enforced</label>
 		<description>Number of searches where safe search was enforced in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -267,8 +267,8 @@
 		<label>Average Processing Time</label>
 		<description>Average time the server took to answer a DNS query in the statistics period</description>
 		<tags>
-			<point>Measurement</point>
-			<property>Duration</property>
+			<tag>Measurement</tag>
+			<tag>Duration</tag>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -278,7 +278,7 @@
 		<label>Rules Count</label>
 		<description>Number of rules in all enabled blocklists</description>
 		<tags>
-			<point>Measurement</point>
+			<tag>Measurement</tag>
 		</tags>
 		<state readOnly="true" pattern="%d"/>
 	</channel-type>
@@ -288,7 +288,7 @@
 		<label>DNS Server Running</label>
 		<description>Whether the DNS server is running</description>
 		<tags>
-			<point>Status</point>
+			<tag>Status</tag>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -298,8 +298,8 @@
 		<label>Latest Version</label>
 		<description>Latest AdGuard Home version reported by the update check</description>
 		<tags>
-			<point>Status</point>
-			<property>Info</property>
+			<tag>Status</tag>
+			<tag>Info</tag>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -309,8 +309,8 @@
 		<label>Update Available</label>
 		<description>Whether a newer AdGuard Home version is available</description>
 		<tags>
-			<point>Status</point>
-			<property>Info</property>
+			<tag>Status</tag>
+			<tag>Info</tag>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
