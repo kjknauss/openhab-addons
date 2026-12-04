@@ -89,17 +89,6 @@ public class AdGuardHomeActions implements ThingActions {
         return ((AdGuardHomeActions) actions).pauseProtection(seconds);
     }
 
-    @RuleAction(label = "@text/action.set-client-filtering.label", description = "@text/action.set-client-filtering.description")
-    public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean setClientFiltering(
-            @ActionInput(name = "client", label = "@text/action.input.client.label", description = "@text/action.input.client.description") String client,
-            @ActionInput(name = "enabled", label = "@text/action.input.enabled.label", description = "@text/action.input.enabled.description") boolean enabled) {
-        return execute("setClientFiltering", (handler, config) -> handler.setClientFiltering(config, client, enabled));
-    }
-
-    public static boolean setClientFiltering(ThingActions actions, String client, boolean enabled) {
-        return ((AdGuardHomeActions) actions).setClientFiltering(client, enabled);
-    }
-
     @RuleAction(label = "@text/action.refresh-filters.label", description = "@text/action.refresh-filters.description")
     public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean refreshFilters() {
         return execute("refreshFilters", (handler, config) -> {

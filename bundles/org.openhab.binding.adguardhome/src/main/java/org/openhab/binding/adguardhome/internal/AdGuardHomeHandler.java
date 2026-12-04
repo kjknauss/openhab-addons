@@ -435,16 +435,6 @@ public class AdGuardHomeHandler extends BaseThingHandler {
     }
 
     /**
-     * Enables or disables filtering for one persistent client.
-     *
-     * @return {@code false} if no client with this name exists
-     */
-    boolean setClientFiltering(AdGuardHomeConfiguration config, String clientName, boolean enabled)
-            throws AdGuardHomeException, InterruptedException {
-        return setClientSetting(config, clientName, ClientSetting.FILTERING, enabled);
-    }
-
-    /**
      * Changes one setting of a persistent client.
      *
      * @return {@code false} if no client with this name exists

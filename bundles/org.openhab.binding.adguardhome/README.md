@@ -113,15 +113,14 @@ For example, global protection can stay on for the children's devices while filt
 The binding provides rule actions for the `server` Thing.
 Each action returns `true` if the server accepted the change.
 
-| Action                                | Description                                                   |
-|---------------------------------------|---------------------------------------------------------------|
-| `pauseProtection(seconds)`            | Pauses protection for the given seconds; 0 resumes it         |
-| `setClientFiltering(client, enabled)` | Enables or disables filtering for the client with this name   |
-| `refreshFilters()`                    | Downloads updates of all filter lists                         |
-| `addBlocklist(name, url)`             | Adds a blocklist                                              |
-| `removeBlocklist(url)`                | Removes the blocklist with this URL                           |
-| `enableBlocklist(url)`                | Enables the blocklist with this URL                           |
-| `disableBlocklist(url)`               | Disables the blocklist with this URL                          |
+| Action                     | Description                                           |
+|----------------------------|-------------------------------------------------------|
+| `pauseProtection(seconds)` | Pauses protection for the given seconds; 0 resumes it |
+| `refreshFilters()`         | Downloads updates of all filter lists                 |
+| `addBlocklist(name, url)`  | Adds a blocklist                                      |
+| `removeBlocklist(url)`     | Removes the blocklist with this URL                   |
+| `enableBlocklist(url)`     | Enables the blocklist with this URL                   |
+| `disableBlocklist(url)`    | Disables the blocklist with this URL                  |
 
 Example in a JavaScript rule:
 
