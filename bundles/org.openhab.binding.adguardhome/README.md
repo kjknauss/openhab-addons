@@ -80,19 +80,35 @@ The `action` channel accepts these commands:
 To reduce the load on the server, the binding only reads the data needed by linked channels.
 The update check is repeated at most once per hour, unless `checkForUpdate` is sent.
 
+### Client Channels
+
+For each client added under _Settings → Client settings_ in AdGuard Home, the binding adds a `Switch` channel that enables or disables filtering for that client.
+Its ID is derived from the client name, for example `client-kid-tablet` for a client named "Kid Tablet", and its label is the client name followed by "Filtering".
+The binding adds and removes these channels when clients are added or removed in AdGuard Home.
+Renaming a client in AdGuard Home replaces its channel, so its items must be linked again.
+Clients that AdGuard Home only knows from DNS traffic or DHCP have no settings of their own and get no channel.
+
+For example, global protection can stay on for the children's devices while filtering is turned off for a parent's device.
+
+- If the client uses the global settings, the channel shows the global `filtering` state.
+- Switching it to the other state turns off _Use global settings_ for the client and copies the current global safe browsing, parental control and safe search settings to it, so that only filtering changes.
+- If the client has its own settings, only its _Filter requests_ setting is changed.
+- To return a client to the global settings, use the AdGuard Home web interface.
+
 ## Rule Actions
 
 The binding provides rule actions for the `server` Thing.
 Each action returns `true` if the server accepted the change.
 
-| Action                        | Description                                                   |
-|-------------------------------|---------------------------------------------------------------|
-| `pauseProtection(seconds)`    | Pauses protection for the given seconds; 0 resumes it         |
-| `refreshFilters()`            | Downloads updates of all filter lists                         |
-| `addBlocklist(name, url)`     | Adds a blocklist                                              |
-| `removeBlocklist(url)`        | Removes the blocklist with this URL                           |
-| `enableBlocklist(url)`        | Enables the blocklist with this URL                           |
-| `disableBlocklist(url)`       | Disables the blocklist with this URL                          |
+| Action                                | Description                                                   |
+|---------------------------------------|---------------------------------------------------------------|
+| `pauseProtection(seconds)`            | Pauses protection for the given seconds; 0 resumes it         |
+| `setClientFiltering(client, enabled)` | Enables or disables filtering for the client with this name   |
+| `refreshFilters()`                    | Downloads updates of all filter lists                         |
+| `addBlocklist(name, url)`             | Adds a blocklist                                              |
+| `removeBlocklist(url)`                | Removes the blocklist with this URL                           |
+| `enableBlocklist(url)`                | Enables the blocklist with this URL                           |
+| `disableBlocklist(url)`               | Disables the blocklist with this URL                          |
 
 Example in a JavaScript rule:
 

@@ -17,10 +17,16 @@ import static org.openhab.binding.adguardhome.internal.AdGuardHomeBindingConstan
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -51,12 +57,14 @@ import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.MetricPrefix;
 import org.openhab.core.library.unit.Units;
+import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
+import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
@@ -191,8 +199,19 @@ public class AdGuardHomeHandler extends BaseThingHandler {
             case CHANNEL_PROTECTION_PAUSE -> toPauseMillis(command) != null;
             // Only a fixed set of actions is allowed, so the channel cannot be used to send arbitrary requests.
             case CHANNEL_ACTION -> command instanceof StringType action && ACTIONS.contains(action.toString());
-            default -> false;
+            default -> command instanceof OnOffType && getClientName(channelId) != null;
         };
+    }
+
+    /**
+     * @return the AdGuard Home client name of a client channel, or {@code null} if the channel is no client channel
+     */
+    private @Nullable String getClientName(String channelId) {
+        Channel channel = getThing().getChannel(channelId);
+        if (channel == null || !CHANNEL_TYPE_CLIENT_FILTERING.equals(channel.getChannelTypeUID())) {
+            return null;
+        }
+        return channel.getProperties().get(PROPERTY_CLIENT_NAME);
     }
 
     private void executeCommand(String channelId, Command command) {
@@ -218,7 +237,13 @@ public class AdGuardHomeHandler extends BaseThingHandler {
                     updateEnabled(config, "/querylog/config", "/querylog/config/update", command == OnOffType.ON);
                 case CHANNEL_ACTION -> executeAction(config, command.toString());
                 default -> {
-                    return;
+                    String clientName = getClientName(channelId);
+                    if (clientName == null) {
+                        return;
+                    }
+                    if (!setClientFiltering(config, clientName, command == OnOffType.ON)) {
+                        logger.debug("AdGuard Home has no client named '{}'", clientName);
+                    }
                 }
             }
         } catch (AdGuardHomeException e) {
@@ -402,6 +427,181 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         return true;
     }
 
+    /**
+     * Enables or disables filtering for one persistent client.
+     *
+     * @return {@code false} if no client with this name exists
+     */
+    boolean setClientFiltering(AdGuardHomeConfiguration config, String clientName, boolean enabled)
+            throws AdGuardHomeException, InterruptedException {
+        JsonObject client = findClient(parseClients(get(config, "/clients")), clientName);
+        if (client == null) {
+            return false;
+        }
+        JsonObject data;
+        if (Boolean.FALSE.equals(getBoolean(client, "use_global_settings"))) {
+            data = client.deepCopy();
+            data.addProperty("filtering_enabled", enabled);
+        } else {
+            boolean globalFiltering = Boolean.TRUE
+                    .equals(parse(get(config, "/filtering/status"), FilteringStatus.class).enabled);
+            if (globalFiltering == enabled) {
+                return true;
+            }
+            // Switching the client to its own settings would otherwise also apply its stored (possibly stale)
+            // safe browsing, parental control and safe search settings, so they are taken over from the global ones.
+            data = withOwnSettings(client, enabled,
+                    Boolean.TRUE.equals(parse(get(config, "/safebrowsing/status"), ToggleStatus.class).enabled),
+                    Boolean.TRUE.equals(parse(get(config, "/parental/status"), ToggleStatus.class).enabled),
+                    parseObject(get(config, "/safesearch/status")));
+        }
+        // The server replaces the whole client with the data sent, so every other setting is sent back unchanged.
+        JsonObject body = new JsonObject();
+        body.addProperty("name", clientName);
+        body.add("data", data);
+        post(config, "/clients/update", body);
+        return true;
+    }
+
+    /**
+     * Builds the data of a client that switches from the global settings to its own settings, keeping the effective
+     * global protection settings except for filtering.
+     */
+    static JsonObject withOwnSettings(JsonObject client, boolean filtering, boolean safeBrowsing, boolean parental,
+            JsonObject safeSearch) {
+        JsonObject data = client.deepCopy();
+        data.addProperty("use_global_settings", false);
+        data.addProperty("filtering_enabled", filtering);
+        data.addProperty("safebrowsing_enabled", safeBrowsing);
+        data.addProperty("parental_enabled", parental);
+        data.add("safe_search", safeSearch.deepCopy());
+        return data;
+    }
+
+    /**
+     * Calculates whether filtering applies to a client, which depends on the global setting if the client uses it.
+     *
+     * @return whether filtering is enabled, or {@code null} if this is unknown
+     */
+    static @Nullable Boolean isClientFilteringEnabled(JsonObject client, @Nullable Boolean globalFiltering) {
+        Boolean useGlobalSettings = getBoolean(client, "use_global_settings");
+        if (useGlobalSettings == null) {
+            return null;
+        }
+        return useGlobalSettings ? globalFiltering : getBoolean(client, "filtering_enabled");
+    }
+
+    /**
+     * Reads the persistent clients from a {@code GET /control/clients} response. Clients only known from DNS
+     * traffic or DHCP ({@code auto_clients}) have no settings of their own and are not included.
+     */
+    static List<JsonObject> parseClients(String json) throws AdGuardHomeException {
+        JsonElement clients = parseObject(json).get("clients");
+        if (clients == null || !clients.isJsonArray()) {
+            return List.of();
+        }
+        List<JsonObject> result = new ArrayList<>();
+        for (JsonElement client : clients.getAsJsonArray()) {
+            if (client.isJsonObject() && getString(client.getAsJsonObject(), "name") != null) {
+                result.add(client.getAsJsonObject());
+            }
+        }
+        return result;
+    }
+
+    static @Nullable JsonObject findClient(List<JsonObject> clients, String name) {
+        return clients.stream().filter(client -> name.equals(getString(client, "name"))).findFirst().orElse(null);
+    }
+
+    private static @Nullable Boolean getBoolean(JsonObject object, String key) {
+        JsonElement element = object.get(key);
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()
+                ? element.getAsBoolean()
+                : null;
+    }
+
+    private static @Nullable String getString(JsonObject object, String key) {
+        JsonElement element = object.get(key);
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()
+                ? element.getAsString()
+                : null;
+    }
+
+    /**
+     * Assigns a channel ID to each client name. Clients that already have a channel keep its ID so that links survive
+     * the addition of other clients; IDs of new clients are derived from their names and made unique.
+     *
+     * @param clientNames the names of the clients that need a channel
+     * @param existingIds the channel IDs of existing client channels by client name
+     * @return the channel ID of each client name, in the order of {@code clientNames}
+     */
+    static Map<String, String> assignClientChannelIds(List<String> clientNames, Map<String, String> existingIds) {
+        Set<String> usedIds = new HashSet<>();
+        Set<String> keptNames = new HashSet<>();
+        for (String name : clientNames) {
+            String id = existingIds.get(name);
+            if (id != null && usedIds.add(id)) {
+                keptNames.add(name);
+            }
+        }
+        Map<String, String> ids = new LinkedHashMap<>();
+        for (String name : clientNames) {
+            String id = keptNames.contains(name) ? existingIds.get(name) : null;
+            if (id == null) {
+                String base = CLIENT_CHANNEL_PREFIX + toIdSegment(name);
+                id = base;
+                for (int suffix = 2; !usedIds.add(id); suffix++) {
+                    id = base + "-" + suffix;
+                }
+            }
+            ids.put(name, id);
+        }
+        return ids;
+    }
+
+    private static String toIdSegment(String name) {
+        String segment = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        return segment.isEmpty() ? "client" : segment;
+    }
+
+    /**
+     * Adds a channel for each persistent client and removes the channels of clients that no longer exist.
+     *
+     * @return the channel ID of each client name
+     */
+    private Map<String, String> updateClientChannels(List<String> clientNames) {
+        List<Channel> channels = getThing().getChannels();
+        Map<String, String> existingIds = new HashMap<>();
+        for (Channel channel : channels) {
+            String clientName = channel.getProperties().get(PROPERTY_CLIENT_NAME);
+            if (CHANNEL_TYPE_CLIENT_FILTERING.equals(channel.getChannelTypeUID()) && clientName != null) {
+                existingIds.put(clientName, channel.getUID().getId());
+            }
+        }
+        Map<String, String> ids = assignClientChannelIds(clientNames, existingIds);
+        if (ids.equals(existingIds) || !active) {
+            return ids;
+        }
+
+        List<Channel> updated = new ArrayList<>();
+        channels.stream().filter(channel -> !CHANNEL_TYPE_CLIENT_FILTERING.equals(channel.getChannelTypeUID()))
+                .forEach(updated::add);
+        ids.forEach((name, id) -> {
+            Channel existing = getThing().getChannel(id);
+            if (existing != null && name.equals(existing.getProperties().get(PROPERTY_CLIENT_NAME))) {
+                updated.add(existing);
+            } else {
+                updated.add(ChannelBuilder.create(new ChannelUID(getThing().getUID(), id), "Switch")
+                        .withType(CHANNEL_TYPE_CLIENT_FILTERING).withLabel(name + " Filtering")
+                        .withDescription("Enables or disables filtering for the AdGuard Home client " + name)
+                        .withProperties(Map.of(PROPERTY_CLIENT_NAME, name)).build());
+            }
+        });
+        logger.debug("Updating client channels of {} for clients {}", getThing().getUID(), clientNames);
+        updateThing(editThing().withChannels(updated).build());
+        return ids;
+    }
+
     static FilteringStatus.@Nullable Filter findBlocklist(FilteringStatus status, String url) {
         List<FilteringStatus.Filter> filters = status.filters;
         if (filters == null) {
@@ -426,11 +626,25 @@ public class AdGuardHomeHandler extends BaseThingHandler {
             updateServerStatusChannels(status);
             updateServerProperties(status);
 
+            // The client list is always read, since it decides which client channels exist.
+            String clientsJson = getOptionalRaw(config, "/clients");
+            List<JsonObject> clients = clientsJson == null ? List.of() : parseClients(clientsJson);
+            Map<String, String> clientChannelIds = updateClientChannels(clients.stream()
+                    .map(client -> Objects.requireNonNull(getString(client, "name"))).sorted().toList());
+            boolean clientChannelLinked = clientChannelIds.values().stream().anyMatch(this::isLinked);
+
             // Read only what linked channels need, since every endpoint is a separate request.
-            if (isAnyLinked(FILTERING_CHANNELS)) {
+            if (isAnyLinked(FILTERING_CHANNELS) || clientChannelLinked) {
                 FilteringStatus filtering = getOptional(config, "/filtering/status", FilteringStatus.class);
-                publish(CHANNEL_FILTERING, toOnOff(filtering == null ? null : filtering.enabled));
+                Boolean globalFiltering = filtering == null ? null : filtering.enabled;
+                publish(CHANNEL_FILTERING, toOnOff(globalFiltering));
                 publish(CHANNEL_RULES_COUNT, toDecimal(filtering == null ? null : activeRulesCount(filtering)));
+                for (JsonObject client : clients) {
+                    String channelId = clientChannelIds.get(getString(client, "name"));
+                    if (channelId != null) {
+                        publish(channelId, toOnOff(isClientFilteringEnabled(client, globalFiltering)));
+                    }
+                }
             }
             if (isLinked(CHANNEL_SAFE_BROWSING)) {
                 ToggleStatus safeBrowsing = getOptional(config, "/safebrowsing/status", ToggleStatus.class);
@@ -613,8 +827,19 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      */
     private <T> @Nullable T getOptional(AdGuardHomeConfiguration config, String path, Class<T> type)
             throws AdGuardHomeException, InterruptedException {
+        String json = getOptionalRaw(config, path);
+        return json == null ? null : parse(json, type);
+    }
+
+    /**
+     * Reads an endpoint that older server versions may not provide.
+     *
+     * @return the response body, or {@code null} if the server does not know the endpoint
+     */
+    private @Nullable String getOptionalRaw(AdGuardHomeConfiguration config, String path)
+            throws AdGuardHomeException, InterruptedException {
         try {
-            return parse(get(config, path), type);
+            return get(config, path);
         } catch (AdGuardHomeException e) {
             if (e.isNotFound()) {
                 logger.debug("AdGuard Home does not support {}{}", API_PATH, path);

@@ -138,6 +138,16 @@
 		</tags>
 	</channel-type>
 
+	<channel-type id="client-filtering">
+		<item-type>Switch</item-type>
+		<label>Client Filtering</label>
+		<description>Enables or disables filtering for a client configured in AdGuard Home</description>
+		<tags>
+			<point>Switch</point>
+			<property>Enabled</property>
+		</tags>
+	</channel-type>
+
 	<channel-type id="action">
 		<item-type>String</item-type>
 		<label>Action</label>

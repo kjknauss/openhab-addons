@@ -14,6 +14,10 @@ package org.openhab.binding.adguardhome.internal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
 import org.openhab.binding.adguardhome.internal.dto.FilteringStatus;
@@ -164,6 +168,85 @@ class AdGuardHomeHandlerTest {
         assertEquals(5, updated.size());
         // The original object must not be modified.
         assertFalse(settings.get("enabled").getAsBoolean());
+    }
+
+    private static final String CLIENTS_JSON = """
+            {"clients":[
+               {"name":"Dad's Phone","ids":["192.168.0.10"],"use_global_settings":true,"filtering_enabled":false,
+                "parental_enabled":false,"safebrowsing_enabled":false,"safe_search":{"enabled":false},
+                "use_global_blocked_services":true,"blocked_services":[],"tags":["user_admin"],"upstreams":[],
+                "ignore_querylog":false,"ignore_statistics":false,"upstreams_cache_enabled":false,
+                "upstreams_cache_size":0},
+               {"name":"Kid Tablet","ids":["aa:bb:cc:dd:ee:ff"],"use_global_settings":false,"filtering_enabled":true,
+                "parental_enabled":true,"safebrowsing_enabled":true,"safe_search":{"enabled":true,"google":true}}],
+             "auto_clients":[{"ip":"192.168.0.50","name":"printer","source":"ARP"}],
+             "supported_tags":["user_admin","user_child"]}
+            """;
+
+    @Test
+    void parseClientsIgnoresRuntimeClients() throws AdGuardHomeException {
+        List<JsonObject> clients = AdGuardHomeHandler.parseClients(CLIENTS_JSON);
+        assertEquals(2, clients.size());
+        assertNotNull(AdGuardHomeHandler.findClient(clients, "Kid Tablet"));
+        assertNull(AdGuardHomeHandler.findClient(clients, "printer"));
+        assertEquals(List.of(), AdGuardHomeHandler.parseClients("{\"clients\":null}"));
+    }
+
+    @Test
+    void clientFilteringFollowsGlobalSettingWhenUsed() throws AdGuardHomeException {
+        List<JsonObject> clients = AdGuardHomeHandler.parseClients(CLIENTS_JSON);
+        JsonObject dad = Objects.requireNonNull(AdGuardHomeHandler.findClient(clients, "Dad's Phone"));
+        JsonObject kid = Objects.requireNonNull(AdGuardHomeHandler.findClient(clients, "Kid Tablet"));
+
+        assertEquals(Boolean.TRUE, AdGuardHomeHandler.isClientFilteringEnabled(dad, true));
+        assertEquals(Boolean.FALSE, AdGuardHomeHandler.isClientFilteringEnabled(dad, false));
+        assertNull(AdGuardHomeHandler.isClientFilteringEnabled(dad, null));
+        assertEquals(Boolean.TRUE, AdGuardHomeHandler.isClientFilteringEnabled(kid, false));
+    }
+
+    @Test
+    void ownSettingsTakeOverGlobalProtectionAndKeepEverythingElse() throws AdGuardHomeException {
+        JsonObject dad = Objects.requireNonNull(
+                AdGuardHomeHandler.findClient(AdGuardHomeHandler.parseClients(CLIENTS_JSON), "Dad's Phone"));
+        JsonObject globalSafeSearch = AdGuardHomeHandler.parseObject("{\"enabled\":true,\"bing\":true}");
+
+        JsonObject data = AdGuardHomeHandler.withOwnSettings(dad, false, true, false, globalSafeSearch);
+
+        assertFalse(data.get("use_global_settings").getAsBoolean());
+        assertFalse(data.get("filtering_enabled").getAsBoolean());
+        assertTrue(data.get("safebrowsing_enabled").getAsBoolean());
+        assertFalse(data.get("parental_enabled").getAsBoolean());
+        assertEquals(globalSafeSearch, data.get("safe_search"));
+        assertEquals("Dad's Phone", data.get("name").getAsString());
+        assertEquals("192.168.0.10", data.getAsJsonArray("ids").get(0).getAsString());
+        assertEquals("user_admin", data.getAsJsonArray("tags").get(0).getAsString());
+        assertTrue(data.get("use_global_blocked_services").getAsBoolean());
+        assertEquals(dad.size(), data.size());
+        // The client read from the server must not be modified.
+        assertTrue(dad.get("use_global_settings").getAsBoolean());
+    }
+
+    @Test
+    void clientChannelIdsAreDerivedFromNames() {
+        // A name without any ASCII letters or digits, here Cyrillic, still gets a valid channel ID.
+        String cyrillic = "Дом";
+        Map<String, String> ids = AdGuardHomeHandler
+                .assignClientChannelIds(List.of("Dad's Phone", "Kid Tablet", "kid-tablet", cyrillic), Map.of());
+        assertEquals("client-dad-s-phone", ids.get("Dad's Phone"));
+        assertEquals("client-kid-tablet", ids.get("Kid Tablet"));
+        assertEquals("client-kid-tablet-2", ids.get("kid-tablet"));
+        assertEquals("client-client", ids.get(cyrillic));
+        assertEquals(List.of("Dad's Phone", "Kid Tablet", "kid-tablet", cyrillic), List.copyOf(ids.keySet()));
+    }
+
+    @Test
+    void existingClientChannelIdsAreKept() {
+        // "kid-tablet" got its channel first, so a newly added "Kid Tablet" must not take over its ID.
+        Map<String, String> ids = AdGuardHomeHandler.assignClientChannelIds(List.of("Kid Tablet", "kid-tablet"),
+                Map.of("kid-tablet", "client-kid-tablet", "Removed", "client-removed"));
+        assertEquals("client-kid-tablet", ids.get("kid-tablet"));
+        assertEquals("client-kid-tablet-2", ids.get("Kid Tablet"));
+        assertFalse(ids.containsKey("Removed"));
     }
 
     @Test

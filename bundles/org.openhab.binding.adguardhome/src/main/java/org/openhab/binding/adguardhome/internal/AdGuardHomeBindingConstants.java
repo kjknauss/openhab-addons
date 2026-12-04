@@ -14,6 +14,7 @@ package org.openhab.binding.adguardhome.internal;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.thing.ThingTypeUID;
+import org.openhab.core.thing.type.ChannelTypeUID;
 
 /**
  * The {@link AdGuardHomeBindingConstants} class defines common constants, which are
@@ -52,6 +53,13 @@ public class AdGuardHomeBindingConstants {
     public static final String CHANNEL_RUNNING = "running";
     public static final String CHANNEL_LATEST_VERSION = "latest-version";
     public static final String CHANNEL_UPDATE_AVAILABLE = "update-available";
+
+    // Client channels, created dynamically for each persistent client configured in AdGuard Home
+    public static final ChannelTypeUID CHANNEL_TYPE_CLIENT_FILTERING = new ChannelTypeUID(BINDING_ID,
+            "client-filtering");
+    public static final String CLIENT_CHANNEL_PREFIX = "client-";
+    /** Channel property holding the AdGuard Home name of the client a client channel belongs to. */
+    public static final String PROPERTY_CLIENT_NAME = "clientName";
 
     // Values of the action channel
     public static final String ACTION_REFRESH_FILTERS = "refreshFilters";
