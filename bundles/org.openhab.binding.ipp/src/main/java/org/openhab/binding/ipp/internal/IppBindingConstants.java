@@ -16,6 +16,7 @@ import java.util.Set;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.thing.ThingTypeUID;
+import org.openhab.core.thing.type.ChannelTypeUID;
 
 /**
  * The {@link IppBindingConstants} class defines common constants, which are
@@ -35,6 +36,16 @@ public class IppBindingConstants {
     public static final String JOBS_CHANNEL = "jobs";
     public static final String WAITING_JOBS_CHANNEL = "waitingJobs";
     public static final String DONE_JOBS_CHANNEL = "doneJobs";
+    public static final String STATUS_CHANNEL = "status";
+    public static final String STATE_MESSAGE_CHANNEL = "stateMessage";
+    public static final String STATE_REASONS_CHANNEL = "stateReasons";
+
+    // Marker level channels are created dynamically, one per marker reported by the printer
+    public static final String MARKER_CHANNEL_PREFIX = "marker";
+    public static final ChannelTypeUID MARKER_LEVEL_CHANNEL_TYPE = new ChannelTypeUID(BINDING_ID, "markerLevel");
+    public static final String MARKER_PROPERTY_NAME = "name";
+    public static final String MARKER_PROPERTY_COLOR = "color";
+    public static final String MARKER_PROPERTY_TYPE = "type";
 
     public static final String PRINTER_PARAMETER_URL = "url";
     public static final String PRINTER_PARAMETER_NAME = "name";
