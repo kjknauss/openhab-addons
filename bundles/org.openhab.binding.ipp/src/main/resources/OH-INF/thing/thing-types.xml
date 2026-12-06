@@ -62,7 +62,7 @@
 		<label>Status</label>
 		<description>Current state of the printer</description>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -77,8 +77,8 @@
 		<label>State Message</label>
 		<description>Human-readable message from the printer describing its current state</description>
 		<tags>
-			<tag>Status</tag>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -88,7 +88,7 @@
 		<description>Comma-separated list of reasons for the current state, for example media-empty-warning or
 			toner-low-report, or "none"</description>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -97,8 +97,8 @@
 		<label>Marker Level</label>
 		<description>Remaining level of an ink cartridge, toner or other marker supply</description>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Level</tag>
+			<point>Measurement</point>
+			<property>Level</property>
 		</tags>
 		<state readOnly="true" min="0" max="100" pattern="%d %unit%"/>
 	</channel-type>
