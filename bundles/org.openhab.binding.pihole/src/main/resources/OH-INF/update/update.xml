@@ -30,4 +30,23 @@
 			</add-channel>
 		</instruction-set>
 	</thing-type>
+	<thing-type uid="pihole:server">
+		<instruction-set targetVersion="4">
+			<add-channel id="core-update-available">
+				<type>pihole:update-available-channel</type>
+				<label>Core Update Available</label>
+				<description>A newer version of Pi-hole Core is available (Pi-hole v6 only).</description>
+			</add-channel>
+			<add-channel id="web-update-available">
+				<type>pihole:update-available-channel</type>
+				<label>Web Update Available</label>
+				<description>A newer version of the Pi-hole web interface is available (Pi-hole v6 only).</description>
+			</add-channel>
+			<add-channel id="ftl-update-available">
+				<type>pihole:update-available-channel</type>
+				<label>FTL Update Available</label>
+				<description>A newer version of Pi-hole FTL is available (Pi-hole v6 only).</description>
+			</add-channel>
+		</instruction-set>
+	</thing-type>
 </update:update-descriptions>

@@ -117,9 +117,21 @@
 			<channel id="disable-enable" typeId="disable-enable-channel"/>
 			<channel id="gravity-file-exists" typeId="gravity-file-exists-channel"/>
 			<channel id="gravity-last-update" typeId="gravity-last-update-channel"/>
+			<channel id="core-update-available" typeId="update-available-channel">
+				<label>Core Update Available</label>
+				<description>A newer version of Pi-hole Core is available (Pi-hole v6 only).</description>
+			</channel>
+			<channel id="web-update-available" typeId="update-available-channel">
+				<label>Web Update Available</label>
+				<description>A newer version of the Pi-hole web interface is available (Pi-hole v6 only).</description>
+			</channel>
+			<channel id="ftl-update-available" typeId="update-available-channel">
+				<label>FTL Update Available</label>
+				<description>A newer version of Pi-hole FTL is available (Pi-hole v6 only).</description>
+			</channel>
 		</channels>
 		<properties>
-			<property name="thingTypeVersion">3</property>
+			<property name="thingTypeVersion">4</property>
 		</properties>
 
 		<config-description>
@@ -189,6 +201,12 @@
 		<item-type>DateTime</item-type>
 		<label>Gravity Last Update</label>
 		<category>time</category>
+		<state readOnly="true"/>
+	</channel-type>
+	<channel-type id="update-available-channel">
+		<item-type>Switch</item-type>
+		<label>Update Available</label>
+		<description>A newer version of the component is available</description>
 		<state readOnly="true"/>
 	</channel-type>
 </thing:thing-descriptions>

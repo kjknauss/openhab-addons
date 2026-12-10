@@ -37,6 +37,7 @@ import org.openhab.binding.pihole.internal.rest.AdminService;
 import org.openhab.binding.pihole.internal.rest.JettyAdminService;
 import org.openhab.binding.pihole.internal.rest.JettyAdminServiceV6;
 import org.openhab.binding.pihole.internal.rest.model.DnsStatistics;
+import org.openhab.binding.pihole.internal.rest.model.UpdatesAvailable;
 import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
@@ -49,6 +50,7 @@ import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
+import org.openhab.core.types.UnDefType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,6 +73,7 @@ public class PiHoleHandler extends BaseThingHandler {
 
     private @Nullable AdminService adminService;
     private @Nullable DnsStatistics dnsStatistics;
+    private @Nullable UpdatesAvailable updatesAvailable;
     private @Nullable ScheduledFuture<?> scheduledFuture;
 
     public PiHoleHandler(Thing thing, TimeZoneProvider timeZoneProvider, HttpClient httpClient, Gson gson) {
@@ -127,6 +130,7 @@ public class PiHoleHandler extends BaseThingHandler {
             try {
                 logger.debug("Refreshing DnsStatistics from Pi-hole");
                 local.summary().ifPresent(statistics -> dnsStatistics = statistics);
+                local.updatesAvailable().ifPresent(updates -> updatesAvailable = updates);
                 refresh();
                 updateStatus(ONLINE);
             } catch (Exception e) {
@@ -163,6 +167,13 @@ public class PiHoleHandler extends BaseThingHandler {
     }
 
     private void refresh() {
+        var localUpdatesAvailable = updatesAvailable;
+        if (localUpdatesAvailable != null) {
+            updateSwitchState(CORE_UPDATE_AVAILABLE, localUpdatesAvailable.core());
+            updateSwitchState(WEB_UPDATE_AVAILABLE, localUpdatesAvailable.web());
+            updateSwitchState(FTL_UPDATE_AVAILABLE, localUpdatesAvailable.ftl());
+        }
+
         var localDnsStatistics = dnsStatistics;
         if (localDnsStatistics == null) {
             return;
@@ -225,6 +236,14 @@ public class PiHoleHandler extends BaseThingHandler {
         updateState(channelID, new DecimalType(value));
     }
 
+    private void updateSwitchState(String channelID, @Nullable Boolean value) {
+        if (value == null) {
+            updateState(channelID, UnDefType.UNDEF);
+        } else {
+            updateState(channelID, OnOffType.from(value.booleanValue()));
+        }
+    }
+
     @Override
     public Collection<Class<? extends ThingHandlerService>> getServices() {
         return Set.of(PiHoleActions.class);
@@ -234,6 +253,7 @@ public class PiHoleHandler extends BaseThingHandler {
     public void dispose() {
         adminService = null;
         dnsStatistics = null;
+        updatesAvailable = null;
         var localScheduledFuture = scheduledFuture;
         if (localScheduledFuture != null) {
             localScheduledFuture.cancel(true);

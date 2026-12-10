@@ -30,6 +30,7 @@ import org.openhab.binding.pihole.internal.PiHoleException;
 import org.openhab.binding.pihole.internal.rest.model.DnsStatistics;
 import org.openhab.binding.pihole.internal.rest.model.GravityLastUpdated;
 import org.openhab.binding.pihole.internal.rest.model.Relative;
+import org.openhab.binding.pihole.internal.rest.model.UpdatesAvailable;
 import org.openhab.binding.pihole.internal.rest.model.v6.Blocking;
 import org.openhab.binding.pihole.internal.rest.model.v6.ConfigAnswer;
 import org.openhab.binding.pihole.internal.rest.model.v6.DnsBlockingAnswer;
@@ -42,6 +43,7 @@ import org.openhab.binding.pihole.internal.rest.model.v6.StatAnswer.Gravity;
 import org.openhab.binding.pihole.internal.rest.model.v6.StatAnswer.Queries;
 import org.openhab.binding.pihole.internal.rest.model.v6.StatAnswer.Replies;
 import org.openhab.binding.pihole.internal.rest.model.v6.StatDatabaseSummary;
+import org.openhab.binding.pihole.internal.rest.model.v6.VersionAnswer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,6 +63,7 @@ public class JettyAdminServiceV6 extends AdminService {
     private final URI databaseSummaryURI;
     private final URI historyClientsURI;
     private final URI configURI;
+    private final URI versionURI;
     private final String tokenJson;
 
     private @Nullable String sid;
@@ -75,6 +78,7 @@ public class JettyAdminServiceV6 extends AdminService {
         configURI = apiUriBuilder.clone().path("config").build();
         dnsBlockingURI = apiUriBuilder.clone().path("dns").path("blocking").build();
         historyClientsURI = apiUriBuilder.clone().path("history").path("clients").build();
+        versionURI = apiUriBuilder.clone().path("info").path("version").build();
 
         UriBuilder statsUriBuilder = apiUriBuilder.clone().path("stats");
         statsSummaryURI = statsUriBuilder.clone().path("summary").build();
@@ -142,6 +146,11 @@ public class JettyAdminServiceV6 extends AdminService {
                         gravity.lastUpdate(), relative));
 
         return Optional.of(translated);
+    }
+
+    @Override
+    public Optional<UpdatesAvailable> updatesAvailable() throws PiHoleException {
+        return Optional.of(get(versionURI, VersionAnswer.class).updatesAvailable());
     }
 
     @Override
