@@ -145,7 +145,7 @@ public class PiHoleHandler extends BaseThingHandler {
         }
 
         try {
-            if (ENABLED_CHANNEL.equals(channelUID.getId()) && command instanceof OnOffType onOff) {
+            if (BLOCKING_CHANNEL.equals(channelUID.getId()) && command instanceof OnOffType onOff) {
                 if (onOff == OnOffType.ON) {
                     enableBlocking();
                 } else {
@@ -211,6 +211,7 @@ public class PiHoleHandler extends BaseThingHandler {
             updateState(ADS_PERCENTAGE_TODAY_CHANNEL, state);
         }
         updateState(ENABLED_CHANNEL, OnOffType.from(localDnsStatistics.enabled()));
+        updateState(BLOCKING_CHANNEL, OnOffType.from(localDnsStatistics.enabled()));
         updateState(DISABLE_ENABLE_CHANNEL,
                 new StringType((localDnsStatistics.enabled() ? ENABLE : DISABLE).toString()));
         var gravityLastUpdated = localDnsStatistics.gravityLastUpdated();

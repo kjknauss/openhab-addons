@@ -115,11 +115,12 @@
 			</channel>
 			<channel id="enabled" typeId="enabled-channel"/>
 			<channel id="disable-enable" typeId="disable-enable-channel"/>
+			<channel id="blocking" typeId="blocking-channel"/>
 			<channel id="gravity-file-exists" typeId="gravity-file-exists-channel"/>
 			<channel id="gravity-last-update" typeId="gravity-last-update-channel"/>
 		</channels>
 		<properties>
-			<property name="thingTypeVersion">3</property>
+			<property name="thingTypeVersion">4</property>
 		</properties>
 
 		<config-description>
@@ -164,7 +165,14 @@
 	<channel-type id="enabled-channel">
 		<item-type>Switch</item-type>
 		<label>Status</label>
-		<description>The current status of blocking. Switch ON to enable blocking, OFF to disable it indefinitely.</description>
+		<description>The current status of blocking</description>
+		<state readOnly="true"/>
+	</channel-type>
+	<channel-type id="blocking-channel">
+		<item-type>Switch</item-type>
+		<label>Blocking</label>
+		<description>Switch ON to enable blocking, OFF to disable it indefinitely</description>
+		<category>Switch</category>
 	</channel-type>
 	<channel-type id="disable-enable-channel">
 		<item-type>String</item-type>

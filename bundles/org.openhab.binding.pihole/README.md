@@ -64,7 +64,8 @@ The procedure for generating a token in version 5 is different from generating o
 | reply-blob              | Number               | RO         | DNS replies with a BLOB (binary large object).              |
 | dns-queries-all-replies | Number               | RO         | The total number of DNS queries with all reply types.       |
 | privacy-level           | Number               | RO         | The privacy level setting.                                  |
-| enabled                 | Switch               | RW         | Blocking status. ON enables blocking, OFF disables it       |
+| enabled                 | Switch               | RO         | The current status of blocking                              |
+| blocking                | Switch               | RW         | Enable (ON) or disable indefinitely (OFF) blocking          |
 | disable-enable          | String               | RW         | Blocking status, or disable it for a given time (see below) |
 | gravity-last-update     | DateTime             | RO         | Last update of gravity                                      |
 | gravity-file-exists     | Switch               | RO         | Does gravity file exists                                    |
@@ -145,6 +146,7 @@ Number reply_BLOB "Reply BLOB" { channel="pihole:server:a4a077edb8:reply_BLOB" }
 Number dns_queries_all_replies "DNS Queries (All Replies)" { channel="pihole:server:a4a077edb8:dns_queries_all_replies" }
 Number privacy_level "Privacy Level" { channel="pihole:server:a4a077edb8:privacy_level" }
 Switch enabled "Status" { channel="pihole:server:a4a077edb8:enabled" }
+Switch blocking "Blocking" { channel="pihole:server:a4a077edb8:blocking" }
 String disable_enable "Disable Blocking" { channel="pihole:server:a4a077edb8:disable-enable" }
 ```
 
