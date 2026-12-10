@@ -64,7 +64,8 @@ The procedure for generating a token in version 5 is different from generating o
 | reply-blob              | Number               | RO         | DNS replies with a BLOB (binary large object).               |
 | dns-queries-all-replies | Number               | RO         | The total number of DNS queries with all reply types.        |
 | privacy-level           | Number               | RO         | The privacy level setting.                                   |
-| enabled                 | Switch               | RW         | Blocking status. ON enables blocking, OFF disables it        |
+| enabled                 | Switch               | RO         | The current status of blocking                               |
+| blocking                | Switch               | RW         | Enable (ON) or disable indefinitely (OFF) blocking           |
 | disable-enable          | String               | RW         | Blocking status, or disable it for a given time (see below)  |
 | gravity-last-update     | DateTime             | RO         | Last update of gravity                                       |
 | gravity-file-exists     | Switch               | RO         | Does gravity file exists                                     |
@@ -74,6 +75,9 @@ The procedure for generating a token in version 5 is different from generating o
 
 The `core-update-available`, `web-update-available` and `ftl-update-available` channels are only updated for Pi-hole v6 servers.
 They are `UNDEF` when Pi-hole does not report a released version for the component, for example when running a development branch.
+
+The `disable-enable` channel accepts the commands `DISABLE` (indefinitely), `FOR_10_SEC`, `FOR_30_SEC`, `FOR_5_MIN` and `ENABLE`.
+Its state is `ENABLE` while blocking is enabled and `DISABLE` otherwise.
 
 ## Full Example
 
@@ -151,6 +155,7 @@ Switch enabled "Status" { channel="pihole:server:a4a077edb8:enabled" }
 Switch core_update_available "Core Update Available" { channel="pihole:server:a4a077edb8:core-update-available" }
 Switch web_update_available "Web Update Available" { channel="pihole:server:a4a077edb8:web-update-available" }
 Switch ftl_update_available "FTL Update Available" { channel="pihole:server:a4a077edb8:ftl-update-available" }
+Switch blocking "Blocking" { channel="pihole:server:a4a077edb8:blocking" }
 String disable_enable "Disable Blocking" { channel="pihole:server:a4a077edb8:disable-enable" }
 ```
 
