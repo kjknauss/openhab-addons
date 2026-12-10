@@ -164,8 +164,7 @@
 	<channel-type id="enabled-channel">
 		<item-type>Switch</item-type>
 		<label>Status</label>
-		<description>The current status of blocking</description>
-		<state readOnly="true"/>
+		<description>The current status of blocking. Switch ON to enable blocking, OFF to disable it indefinitely.</description>
 	</channel-type>
 	<channel-type id="disable-enable-channel">
 		<item-type>String</item-type>

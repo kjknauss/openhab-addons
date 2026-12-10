@@ -36,38 +36,41 @@ The procedure for generating a token in version 5 is different from generating o
 
 ## Channels
 
-| Channel                 | Type                 | Read/Write | Description                                                |
-| ----------------------- | -------------------- | ---------- | ---------------------------------------------------------- |
-| domains-being-blocked   | Number               | RO         | The total number of domains currently being blocked.       |
-| dns-queries-today       | Number               | RO         | The count of DNS queries made today.                       |
-| ads-blocked-today       | Number               | RO         | The number of ads blocked today.                           |
-| ads-percentage-today    | Number:Dimensionless | RO         | The percentage of ads blocked today.                       |
-| unique-domains          | Number               | RO         | The count of unique domains queried.                       |
-| queries-forwarded       | Number               | RO         | The number of queries forwarded to an external DNS server. |
-| queries-cached          | Number               | RO         | The number of queries served from the cache.               |
-| clients-ever-seen       | Number               | RO         | The total number of unique clients ever seen.              |
-| unique-clients          | Number               | RO         | The current count of unique clients.                       |
-| dns-queries-all-types   | Number               | RO         | The total number of DNS queries of all types.              |
-| reply-unknown           | Number               | RO         | DNS replies with an unknown status.                        |
-| reply-nodata            | Number               | RO         | DNS replies indicating no data.                            |
-| reply-nxdomain          | Number               | RO         | DNS replies indicating non-existent domain.                |
-| reply-cname             | Number               | RO         | DNS replies with a CNAME record.                           |
-| reply-ip                | Number               | RO         | DNS replies with an IP address.                            |
-| reply-domain            | Number               | RO         | DNS replies with a domain name.                            |
-| reply-rrname            | Number               | RO         | DNS replies with a resource record name.                   |
-| reply-servfail          | Number               | RO         | DNS replies indicating a server failure.                   |
-| reply-refused           | Number               | RO         | DNS replies indicating refusal.                            |
-| reply-notimp            | Number               | RO         | DNS replies indicating not implemented.                    |
-| reply-other             | Number               | RO         | DNS replies with other statuses.                           |
-| reply-dnssec            | Number               | RO         | DNS replies with DNSSEC information.                       |
-| reply-none              | Number               | RO         | DNS replies with no data.                                  |
-| reply-blob              | Number               | RO         | DNS replies with a BLOB (binary large object).             |
-| dns-queries-all-replies | Number               | RO         | The total number of DNS queries with all reply types.      |
-| privacy-level           | Number               | RO         | The privacy level setting.                                 |
-| enabled                 | Switch               | RO         | The current status of blocking                             |
-| disable-enable          | String               | RW         | Is blocking enabled/disabled                               |
-| gravity-last-update     | DateTime             | RO         | Last update of gravity                                     |
-| gravity-file-exists     | Switch               | RO         | Does gravity file exists                                   |
+| Channel                 | Type                 | Read/Write | Description                                                 |
+| ----------------------- | -------------------- | ---------- | ----------------------------------------------------------- |
+| domains-being-blocked   | Number               | RO         | The total number of domains currently being blocked.        |
+| dns-queries-today       | Number               | RO         | The count of DNS queries made today.                        |
+| ads-blocked-today       | Number               | RO         | The number of ads blocked today.                            |
+| ads-percentage-today    | Number:Dimensionless | RO         | The percentage of ads blocked today.                        |
+| unique-domains          | Number               | RO         | The count of unique domains queried.                        |
+| queries-forwarded       | Number               | RO         | The number of queries forwarded to an external DNS server.  |
+| queries-cached          | Number               | RO         | The number of queries served from the cache.                |
+| clients-ever-seen       | Number               | RO         | The total number of unique clients ever seen.               |
+| unique-clients          | Number               | RO         | The current count of unique clients.                        |
+| dns-queries-all-types   | Number               | RO         | The total number of DNS queries of all types.               |
+| reply-unknown           | Number               | RO         | DNS replies with an unknown status.                         |
+| reply-nodata            | Number               | RO         | DNS replies indicating no data.                             |
+| reply-nxdomain          | Number               | RO         | DNS replies indicating non-existent domain.                 |
+| reply-cname             | Number               | RO         | DNS replies with a CNAME record.                            |
+| reply-ip                | Number               | RO         | DNS replies with an IP address.                             |
+| reply-domain            | Number               | RO         | DNS replies with a domain name.                             |
+| reply-rrname            | Number               | RO         | DNS replies with a resource record name.                    |
+| reply-servfail          | Number               | RO         | DNS replies indicating a server failure.                    |
+| reply-refused           | Number               | RO         | DNS replies indicating refusal.                             |
+| reply-notimp            | Number               | RO         | DNS replies indicating not implemented.                     |
+| reply-other             | Number               | RO         | DNS replies with other statuses.                            |
+| reply-dnssec            | Number               | RO         | DNS replies with DNSSEC information.                        |
+| reply-none              | Number               | RO         | DNS replies with no data.                                   |
+| reply-blob              | Number               | RO         | DNS replies with a BLOB (binary large object).              |
+| dns-queries-all-replies | Number               | RO         | The total number of DNS queries with all reply types.       |
+| privacy-level           | Number               | RO         | The privacy level setting.                                  |
+| enabled                 | Switch               | RW         | Blocking status. ON enables blocking, OFF disables it       |
+| disable-enable          | String               | RW         | Blocking status, or disable it for a given time (see below) |
+| gravity-last-update     | DateTime             | RO         | Last update of gravity                                      |
+| gravity-file-exists     | Switch               | RO         | Does gravity file exists                                    |
+
+The `disable-enable` channel accepts the commands `DISABLE` (indefinitely), `FOR_10_SEC`, `FOR_30_SEC`, `FOR_5_MIN` and `ENABLE`.
+Its state is `ENABLE` while blocking is enabled and `DISABLE` otherwise.
 
 ## Full Example
 
