@@ -64,8 +64,8 @@ The procedure for generating a token in version 5 is different from generating o
 | reply-blob              | Number               | RO         | DNS replies with a BLOB (binary large object).               |
 | dns-queries-all-replies | Number               | RO         | The total number of DNS queries with all reply types.        |
 | privacy-level           | Number               | RO         | The privacy level setting.                                   |
-| enabled                 | Switch               | RO         | The current status of blocking                               |
-| disable-enable          | String               | RW         | Is blocking enabled/disabled                                 |
+| enabled                 | Switch               | RW         | Blocking status. ON enables blocking, OFF disables it        |
+| disable-enable          | String               | RW         | Blocking status, or disable it for a given time (see below)  |
 | gravity-last-update     | DateTime             | RO         | Last update of gravity                                       |
 | gravity-file-exists     | Switch               | RO         | Does gravity file exists                                     |
 | core-update-available   | Switch               | RO         | A newer version of Pi-hole Core is available (v6 only).      |

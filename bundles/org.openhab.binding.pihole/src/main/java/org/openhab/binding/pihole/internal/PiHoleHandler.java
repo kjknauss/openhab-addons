@@ -14,6 +14,7 @@ package org.openhab.binding.pihole.internal;
 
 import static java.util.concurrent.TimeUnit.*;
 import static org.openhab.binding.pihole.internal.PiHoleBindingConstants.Channels.*;
+import static org.openhab.binding.pihole.internal.PiHoleBindingConstants.Channels.DisableEnable.DISABLE;
 import static org.openhab.binding.pihole.internal.PiHoleBindingConstants.Channels.DisableEnable.ENABLE;
 import static org.openhab.core.library.unit.Units.PERCENT;
 import static org.openhab.core.thing.ThingStatus.ONLINE;
@@ -147,22 +148,32 @@ public class PiHoleHandler extends BaseThingHandler {
             return;
         }
 
-        if (DISABLE_ENABLE_CHANNEL.equals(channelUID.getId())) {
-            if (command instanceof StringType stringType) {
-                var value = DisableEnable.valueOf(stringType.toString());
+        try {
+            if (ENABLED_CHANNEL.equals(channelUID.getId()) && command instanceof OnOffType onOff) {
+                if (onOff == OnOffType.ON) {
+                    enableBlocking();
+                } else {
+                    disableBlocking(0);
+                }
+            } else if (DISABLE_ENABLE_CHANNEL.equals(channelUID.getId()) && command instanceof StringType stringType) {
+                DisableEnable value;
                 try {
-                    switch (value) {
-                        case DISABLE -> disableBlocking(0);
-                        case FOR_10_SEC -> disableBlocking(10);
-                        case FOR_30_SEC -> disableBlocking(30);
-                        case FOR_5_MIN -> disableBlocking(MINUTES.toSeconds(5));
-                        case ENABLE -> enableBlocking();
-                    }
-                } catch (PiHoleException ex) {
-                    logger.debug("Cannot invoke {} on channel {}", value, channelUID, ex);
-                    updateStatus(COMMUNICATION_ERROR, ex.getLocalizedMessage());
+                    value = DisableEnable.valueOf(stringType.toString());
+                } catch (IllegalArgumentException e) {
+                    logger.debug("Unsupported command '{}' on channel {}", command, channelUID);
+                    return;
+                }
+                switch (value) {
+                    case DISABLE -> disableBlocking(0);
+                    case FOR_10_SEC -> disableBlocking(10);
+                    case FOR_30_SEC -> disableBlocking(30);
+                    case FOR_5_MIN -> disableBlocking(MINUTES.toSeconds(5));
+                    case ENABLE -> enableBlocking();
                 }
             }
+        } catch (PiHoleException ex) {
+            logger.debug("Cannot invoke {} on channel {}", command, channelUID, ex);
+            updateStatus(COMMUNICATION_ERROR, ex.getLocalizedMessage());
         }
     }
 
@@ -211,9 +222,8 @@ public class PiHoleHandler extends BaseThingHandler {
             updateState(ADS_PERCENTAGE_TODAY_CHANNEL, state);
         }
         updateState(ENABLED_CHANNEL, OnOffType.from(localDnsStatistics.enabled()));
-        if (localDnsStatistics.enabled()) {
-            updateState(DISABLE_ENABLE_CHANNEL, new StringType(ENABLE.toString()));
-        }
+        updateState(DISABLE_ENABLE_CHANNEL,
+                new StringType((localDnsStatistics.enabled() ? ENABLE : DISABLE).toString()));
         var gravityLastUpdated = localDnsStatistics.gravityLastUpdated();
         if (gravityLastUpdated != null) {
             var absolute = gravityLastUpdated.absolute();
