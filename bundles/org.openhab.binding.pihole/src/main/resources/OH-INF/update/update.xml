@@ -4,29 +4,34 @@
 	xsi:schemaLocation="https://openhab.org/schemas/update-description/v1.0.0 https://openhab.org/schemas/update-description-1.0.0.xsd">
 
 	<thing-type uid="pihole:server">
-		<instruction-set targetVersion="1">
-			<add-channel id="gravity-file-exists">
-				<type>pihole:gravity-file-exists-channel</type>
-			</add-channel>
-			<add-channel id="gravity-last-update">
-				<type>pihole:gravity-last-update-channel</type>
-			</add-channel>
-		</instruction-set>
-	</thing-type>
-	<thing-type uid="pihole:server">
 		<instruction-set targetVersion="2">
 			<update-channel id="ads-percentage-today">
 				<type>pihole:percentage-channel</type>
 			</update-channel>
 		</instruction-set>
-	</thing-type>
-	<thing-type uid="pihole:server">
 		<instruction-set targetVersion="3">
 			<add-channel id="gravity-file-exists">
 				<type>pihole:gravity-file-exists-channel</type>
 			</add-channel>
 			<add-channel id="gravity-last-update">
 				<type>pihole:gravity-last-update-channel</type>
+			</add-channel>
+		</instruction-set>
+		<instruction-set targetVersion="4">
+			<add-channel id="core-update-available">
+				<type>pihole:update-available-channel</type>
+				<label>Core Update Available</label>
+				<description>A newer version of Pi-hole Core is available (Pi-hole v6 only).</description>
+			</add-channel>
+			<add-channel id="web-update-available">
+				<type>pihole:update-available-channel</type>
+				<label>Web Update Available</label>
+				<description>A newer version of the Pi-hole web interface is available (Pi-hole v6 only).</description>
+			</add-channel>
+			<add-channel id="ftl-update-available">
+				<type>pihole:update-available-channel</type>
+				<label>FTL Update Available</label>
+				<description>A newer version of Pi-hole FTL is available (Pi-hole v6 only).</description>
 			</add-channel>
 		</instruction-set>
 	</thing-type>

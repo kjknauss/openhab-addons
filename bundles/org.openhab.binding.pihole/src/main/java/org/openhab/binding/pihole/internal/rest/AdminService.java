@@ -29,6 +29,7 @@ import org.eclipse.jetty.client.Request;
 import org.eclipse.jetty.http.HttpStatus;
 import org.openhab.binding.pihole.internal.PiHoleException;
 import org.openhab.binding.pihole.internal.rest.model.DnsStatistics;
+import org.openhab.binding.pihole.internal.rest.model.UpdatesAvailable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -62,6 +63,16 @@ public abstract class AdminService {
      * @throws PiHoleException In case of error
      */
     public abstract Optional<DnsStatistics> summary() throws PiHoleException;
+
+    /**
+     * Retrieves whether software updates are available for the Pi-hole components.
+     *
+     * @return An optional containing the update availability, empty if not supported by the API version.
+     * @throws PiHoleException In case of error
+     */
+    public Optional<UpdatesAvailable> updatesAvailable() throws PiHoleException {
+        return Optional.empty();
+    }
 
     /**
      * Disables blocking for a specified duration.

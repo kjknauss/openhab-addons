@@ -60,6 +60,9 @@ public class PiHoleBindingConstants {
         public static final String DISABLE_ENABLE_CHANNEL = "disable-enable";
         public static final String GRAVITY_FILE_EXISTS = "gravity-file-exists";
         public static final String GRAVITY_LAST_UPDATE = "gravity-last-update";
+        public static final String CORE_UPDATE_AVAILABLE = "core-update-available";
+        public static final String WEB_UPDATE_AVAILABLE = "web-update-available";
+        public static final String FTL_UPDATE_AVAILABLE = "ftl-update-available";
 
         public static enum DisableEnable {
             DISABLE,

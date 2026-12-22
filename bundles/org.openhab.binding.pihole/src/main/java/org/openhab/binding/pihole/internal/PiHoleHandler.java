@@ -38,6 +38,7 @@ import org.openhab.binding.pihole.internal.rest.AdminService;
 import org.openhab.binding.pihole.internal.rest.JettyAdminService;
 import org.openhab.binding.pihole.internal.rest.JettyAdminServiceV6;
 import org.openhab.binding.pihole.internal.rest.model.DnsStatistics;
+import org.openhab.binding.pihole.internal.rest.model.UpdatesAvailable;
 import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
@@ -50,6 +51,7 @@ import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
+import org.openhab.core.types.UnDefType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +62,7 @@ import com.google.gson.Gson;
  * sent to one of the channels.
  *
  * @author Martin Grzeslowski - Initial contribution
+ * @author Keith Knauss - Add update available channels
  */
 @NonNullByDefault
 public class PiHoleHandler extends BaseThingHandler {
@@ -72,6 +75,7 @@ public class PiHoleHandler extends BaseThingHandler {
 
     private @Nullable AdminService adminService;
     private @Nullable DnsStatistics dnsStatistics;
+    private @Nullable UpdatesAvailable updatesAvailable;
     private @Nullable ScheduledFuture<?> scheduledFuture;
 
     public PiHoleHandler(Thing thing, TimeZoneProvider timeZoneProvider, HttpClient httpClient, Gson gson) {
@@ -133,6 +137,7 @@ public class PiHoleHandler extends BaseThingHandler {
             try {
                 logger.debug("Refreshing DnsStatistics from Pi-hole");
                 local.summary().ifPresent(statistics -> dnsStatistics = statistics);
+                updatesAvailable = readUpdatesAvailable(local);
                 refresh();
                 updateStatus(ONLINE);
             } catch (PiHoleException e) {
@@ -142,6 +147,18 @@ public class PiHoleHandler extends BaseThingHandler {
                 logger.debug("Error occurred when refreshing DnsStatistics from Pi-hole", e);
                 updateStatus(COMMUNICATION_ERROR, e.getLocalizedMessage());
             }
+        }
+    }
+
+    /**
+     * Update availability is optional information, so a failure to read it must not take the Thing offline.
+     */
+    private @Nullable UpdatesAvailable readUpdatesAvailable(AdminService adminService) {
+        try {
+            return adminService.updatesAvailable().orElse(null);
+        } catch (PiHoleException e) {
+            logger.debug("Cannot read the available updates from Pi-hole", e);
+            return new UpdatesAvailable(null, null, null);
         }
     }
 
@@ -172,6 +189,13 @@ public class PiHoleHandler extends BaseThingHandler {
     }
 
     private void refresh() {
+        var localUpdatesAvailable = updatesAvailable;
+        if (localUpdatesAvailable != null) {
+            updateSwitchState(CORE_UPDATE_AVAILABLE, localUpdatesAvailable.core());
+            updateSwitchState(WEB_UPDATE_AVAILABLE, localUpdatesAvailable.web());
+            updateSwitchState(FTL_UPDATE_AVAILABLE, localUpdatesAvailable.ftl());
+        }
+
         var localDnsStatistics = dnsStatistics;
         if (localDnsStatistics == null) {
             return;
@@ -234,6 +258,14 @@ public class PiHoleHandler extends BaseThingHandler {
         updateState(channelID, new DecimalType(value));
     }
 
+    private void updateSwitchState(String channelID, @Nullable Boolean value) {
+        if (value == null) {
+            updateState(channelID, UnDefType.UNDEF);
+        } else {
+            updateState(channelID, OnOffType.from(value.booleanValue()));
+        }
+    }
+
     @Override
     public Collection<Class<? extends ThingHandlerService>> getServices() {
         return Set.of(PiHoleActions.class);
@@ -243,6 +275,7 @@ public class PiHoleHandler extends BaseThingHandler {
     public void dispose() {
         adminService = null;
         dnsStatistics = null;
+        updatesAvailable = null;
         var localScheduledFuture = scheduledFuture;
         if (localScheduledFuture != null) {
             localScheduledFuture.cancel(true);
