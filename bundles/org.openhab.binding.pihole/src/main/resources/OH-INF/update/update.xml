@@ -34,5 +34,10 @@
 				<description>A newer version of Pi-hole FTL is available (Pi-hole v6 only).</description>
 			</add-channel>
 		</instruction-set>
+		<instruction-set targetVersion="5">
+			<add-channel id="blocking">
+				<type>pihole:blocking-channel</type>
+			</add-channel>
+		</instruction-set>
 	</thing-type>
 </update:update-descriptions>

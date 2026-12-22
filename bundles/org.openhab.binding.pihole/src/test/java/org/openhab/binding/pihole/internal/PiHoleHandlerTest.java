@@ -33,6 +33,7 @@ import org.openhab.binding.pihole.internal.rest.model.UpdatesAvailable;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.OnOffType;
+import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
@@ -75,6 +76,48 @@ public class PiHoleHandlerTest {
     }
 
     @Test
+    public void blockingChannelsFollowEnabledStatus() {
+        start(service -> given(service.summary()).willReturn(Optional.of(statistics("enabled"))));
+
+        verify(callback, timeout(TIMEOUT_MS)).stateUpdated(channel("blocking"), OnOffType.ON);
+        verify(callback, timeout(TIMEOUT_MS)).stateUpdated(channel("disable-enable"), new StringType("ENABLE"));
+    }
+
+    @Test
+    public void blockingChannelsFollowDisabledStatus() {
+        start(service -> given(service.summary()).willReturn(Optional.of(statistics("disabled"))));
+
+        verify(callback, timeout(TIMEOUT_MS)).stateUpdated(channel("blocking"), OnOffType.OFF);
+        verify(callback, timeout(TIMEOUT_MS)).stateUpdated(channel("disable-enable"), new StringType("DISABLE"));
+    }
+
+    @Test
+    public void blockingSwitchEnablesAndDisablesBlocking() throws PiHoleException {
+        PiHoleHandler localHandler = start(
+                service -> given(service.summary()).willReturn(Optional.of(statistics("enabled"))));
+        JettyAdminServiceV6 service = adminService();
+
+        localHandler.handleCommand(channel("blocking"), OnOffType.OFF);
+        verify(service).disableBlocking(0);
+
+        localHandler.handleCommand(channel("blocking"), OnOffType.ON);
+        verify(service).enableBlocking();
+    }
+
+    @Test
+    public void unknownDisableEnableCommandIsIgnored() throws PiHoleException {
+        PiHoleHandler localHandler = start(
+                service -> given(service.summary()).willReturn(Optional.of(statistics("enabled"))));
+        JettyAdminServiceV6 service = adminService();
+
+        localHandler.handleCommand(channel("disable-enable"), new StringType("FOR_1_HOUR"));
+
+        verify(service, never()).disableBlocking(anyLong());
+        verify(service, never()).enableBlocking();
+        verify(callback, never()).statusUpdated(any(), argThat(info -> info.getStatus() == ThingStatus.OFFLINE));
+    }
+
+    @Test
     public void updatesAreReportedPerComponent() {
         start(service -> {
             given(service.summary()).willReturn(Optional.of(statistics("enabled")));
@@ -100,7 +143,7 @@ public class PiHoleHandlerTest {
     /**
      * Starts the handler and waits until its first refresh has brought it ONLINE.
      */
-    private void start(AdminServiceSetup setup) {
+    private PiHoleHandler start(AdminServiceSetup setup) {
         construction = mockConstruction(JettyAdminServiceV6.class, (service, context) -> setup.prepare(service));
         Configuration configuration = new Configuration(Map.of("hostname", "http://192.168.1.2", "token", "token",
                 "serverVersion", PiHoleConfiguration.API_V6, "refreshIntervalSeconds", 3600));
@@ -111,6 +154,11 @@ public class PiHoleHandlerTest {
         localHandler.setCallback(callback);
         localHandler.initialize();
         verify(callback, timeout(TIMEOUT_MS)).statusUpdated(any(), argThat(PiHoleHandlerTest::isOnline));
+        return localHandler;
+    }
+
+    private JettyAdminServiceV6 adminService() {
+        return Objects.requireNonNull(construction).constructed().getFirst();
     }
 
     private static ChannelUID channel(String id) {
