@@ -45,7 +45,7 @@ class AdGuardHomeHandlerTest {
     @Test
     void parseServerStatus() throws AdGuardHomeException {
         ServerStatus status = AdGuardHomeHandler.parse("""
-                {"version":"v0.107.62","language":"en","dns_addresses":["192.168.0.203"],"dns_port":53,
+                {"version":"v0.107.62","language":"en","dns_addresses":["192.168.1.100"],"dns_port":53,
                  "http_port":80,"protection_disabled_duration":59000,"protection_enabled":false,
                  "dhcp_available":true,"running":true}
                 """, ServerStatus.class);
@@ -378,11 +378,11 @@ class AdGuardHomeHandlerTest {
         AdGuardHomeConfiguration config = new AdGuardHomeConfiguration();
         assertNotNull(AdGuardHomeHandler.validateConfiguration(config));
 
-        config.hostname = "http://192.168.0.203";
+        config.hostname = "http://192.168.1.100";
         assertEquals("@text/offline.configuration-error.hostname-format",
                 AdGuardHomeHandler.validateConfiguration(config));
 
-        config.hostname = "192.168.0.203";
+        config.hostname = "192.168.1.100";
         assertNull(AdGuardHomeHandler.validateConfiguration(config));
 
         config.username = "admin";

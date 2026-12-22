@@ -141,7 +141,7 @@ adguard.pauseProtection(600)
 ### Thing Configuration
 
 ```java
-Thing adguardhome:server:home "AdGuard Home" [ hostname="192.168.0.203", port=80, username="admin", password="secret" ]
+Thing adguardhome:server:home "AdGuard Home" [ hostname="192.168.1.100", port=80, username="admin", password="secret" ]
 ```
 
 ### Item Configuration

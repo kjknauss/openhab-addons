@@ -105,17 +105,31 @@ public class AdGuardHomeHandler extends BaseThingHandler {
     private final Logger logger = LoggerFactory.getLogger(AdGuardHomeHandler.class);
     private final HttpClient httpClient;
 
-    private volatile AdGuardHomeConfiguration config = new AdGuardHomeConfiguration();
     private @Nullable ScheduledFuture<?> pollingJob;
-    /** Last state published per channel, used to answer REFRESH commands without querying the server. */
-    private final Map<String, State> lastStates = new ConcurrentHashMap<>();
-    private volatile Map<String, String> lastProperties = Map.of();
-    private volatile @Nullable VersionInfo lastVersionInfo;
-    private volatile @Nullable Instant lastVersionCheck;
-    /** Set when the server is older than API v1.0.1; reset on initialize in case the server was upgraded. */
-    private volatile boolean useLegacyFeatureApi;
-    /** Cleared on dispose so that polls and commands still in flight do not publish stale state. */
-    private volatile boolean active;
+    /** Replaced on every initialize and cleared on dispose. */
+    private volatile @Nullable Session currentSession;
+
+    /**
+     * The configuration and server state of the handler between {@code initialize()} and {@code dispose()}.
+     *
+     * <p>
+     * The same handler is initialized again after a configuration change, while polls and commands may still be in
+     * flight. These keep the session they were started with and must not publish anything once it is replaced.
+     */
+    static final class Session {
+        private final AdGuardHomeConfiguration config;
+        /** Last state published per channel, used to answer REFRESH commands without querying the server. */
+        private final Map<String, State> lastStates = new ConcurrentHashMap<>();
+        private volatile Map<String, String> lastProperties = Map.of();
+        private volatile @Nullable VersionInfo lastVersionInfo;
+        private volatile @Nullable Instant lastVersionCheck;
+        /** Set when the server is older than API v1.0.1. */
+        private volatile boolean useLegacyFeatureApi;
+
+        private Session(AdGuardHomeConfiguration config) {
+            this.config = config;
+        }
+    }
 
     public AdGuardHomeHandler(Thing thing, HttpClient httpClient) {
         super(thing);
@@ -135,16 +149,11 @@ public class AdGuardHomeHandler extends BaseThingHandler {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, configError);
             return;
         }
-        this.config = config;
-        lastStates.clear();
-        lastProperties = Map.of();
-        lastVersionInfo = null;
-        lastVersionCheck = null;
-        useLegacyFeatureApi = false;
 
         updateStatus(ThingStatus.UNKNOWN);
-        active = true;
-        pollingJob = scheduler.scheduleWithFixedDelay(this::poll, 0, config.refreshInterval, TimeUnit.SECONDS);
+        Session session = new Session(config);
+        currentSession = session;
+        pollingJob = scheduler.scheduleWithFixedDelay(() -> poll(session), 0, config.refreshInterval, TimeUnit.SECONDS);
     }
 
     /**
@@ -166,20 +175,23 @@ public class AdGuardHomeHandler extends BaseThingHandler {
 
     @Override
     public void dispose() {
-        active = false;
+        currentSession = null;
         ScheduledFuture<?> job = pollingJob;
         if (job != null) {
             job.cancel(true);
             pollingJob = null;
         }
-        lastStates.clear();
     }
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
+        Session session = currentSession;
+        if (session == null) {
+            return;
+        }
         String channelId = channelUID.getId();
         if (command instanceof RefreshType) {
-            State state = lastStates.get(channelId);
+            State state = session.lastStates.get(channelId);
             if (state != null) {
                 updateState(channelId, state);
             }
@@ -189,7 +201,7 @@ public class AdGuardHomeHandler extends BaseThingHandler {
             logger.debug("Unsupported command {} for channel {}", command, channelId);
             return;
         }
-        scheduler.execute(() -> executeCommand(channelId, command));
+        scheduler.execute(() -> executeCommand(session, channelId, command));
     }
 
     private boolean isSupportedCommand(String channelId, Command command) {
@@ -220,62 +232,67 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         return setting == null || clientName == null ? null : new ClientChannel(clientName, setting);
     }
 
-    private void executeCommand(String channelId, Command command) {
-        if (!active) {
+    private void executeCommand(Session session, String channelId, Command command) {
+        if (!isCurrent(session)) {
             return;
         }
-        AdGuardHomeConfiguration config = this.config;
         try {
             switch (channelId) {
-                case CHANNEL_PROTECTION -> setProtection(config, command == OnOffType.ON, null);
+                case CHANNEL_PROTECTION -> setProtection(session, command == OnOffType.ON, null);
                 case CHANNEL_PROTECTION_PAUSE -> {
                     Long millis = toPauseMillis(command);
                     if (millis != null) {
-                        pauseProtection(config, millis);
+                        pauseProtection(session, millis);
                     }
                 }
-                case CHANNEL_FILTERING -> setFiltering(config, command == OnOffType.ON);
-                case CHANNEL_SAFE_BROWSING -> setFeature(config, "/safebrowsing", command == OnOffType.ON);
-                case CHANNEL_PARENTAL_CONTROL -> setFeature(config, "/parental", command == OnOffType.ON);
+                case CHANNEL_FILTERING -> setFiltering(session, command == OnOffType.ON);
+                case CHANNEL_SAFE_BROWSING -> setFeature(session, "/safebrowsing", command == OnOffType.ON);
+                case CHANNEL_PARENTAL_CONTROL -> setFeature(session, "/parental", command == OnOffType.ON);
                 case CHANNEL_SAFE_SEARCH ->
-                    updateEnabled(config, "/safesearch/status", "/safesearch/settings", command == OnOffType.ON);
+                    updateEnabled(session, "/safesearch/status", "/safesearch/settings", command == OnOffType.ON);
                 case CHANNEL_QUERY_LOG ->
-                    updateEnabled(config, "/querylog/config", "/querylog/config/update", command == OnOffType.ON);
-                case CHANNEL_ACTION -> executeAction(config, command.toString());
+                    updateEnabled(session, "/querylog/config", "/querylog/config/update", command == OnOffType.ON);
+                case CHANNEL_ACTION -> executeAction(session, command.toString());
                 default -> {
                     ClientChannel clientChannel = getClientChannel(channelId);
                     if (clientChannel == null) {
                         return;
                     }
-                    if (!setClientSetting(config, clientChannel.clientName(), clientChannel.setting(),
+                    if (!setClientSetting(session, clientChannel.clientName(), clientChannel.setting(),
                             command == OnOffType.ON)) {
                         logger.debug("AdGuard Home has no client named '{}'", clientChannel.clientName());
                     }
                 }
             }
         } catch (AdGuardHomeException e) {
-            handleCommandFailure(channelId, e);
+            handleCommandFailure(session, channelId, e);
             return;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return;
         }
         // Refresh right away so channels reflect the command instead of waiting for the next poll.
-        poll();
+        poll(session);
     }
 
-    private void executeAction(AdGuardHomeConfiguration config, String action)
-            throws AdGuardHomeException, InterruptedException {
+    private void executeAction(Session session, String action) throws AdGuardHomeException, InterruptedException {
         switch (action) {
-            case ACTION_REFRESH_FILTERS -> refreshFilters(config);
-            case ACTION_CLEAR_DNS_CACHE -> post(config, "/cache_clear", null);
-            case ACTION_CHECK_FOR_UPDATE -> checkVersion(config, true);
+            case ACTION_REFRESH_FILTERS -> refreshFilters(session);
+            case ACTION_CLEAR_DNS_CACHE -> post(session, "/cache_clear", null);
+            case ACTION_CHECK_FOR_UPDATE -> checkVersion(session, true);
             default -> {
             }
         }
     }
 
-    private void handleCommandFailure(String operation, AdGuardHomeException e) {
+    /**
+     * Reports a failed command or rule action. Only a rejected request is logged as a warning, since the Thing status
+     * shows all other failures.
+     */
+    void handleCommandFailure(Session session, String operation, AdGuardHomeException e) {
+        if (!isCurrent(session)) {
+            return;
+        }
         if (e.isRejected()) {
             logger.warn("AdGuard Home rejected '{}' with HTTP status {}", operation, e.getHttpStatus());
         } else {
@@ -312,23 +329,22 @@ public class AdGuardHomeHandler extends BaseThingHandler {
     /**
      * Pauses protection for the given time, or resumes it if the time is zero.
      */
-    void pauseProtection(AdGuardHomeConfiguration config, long millis)
-            throws AdGuardHomeException, InterruptedException {
+    void pauseProtection(Session session, long millis) throws AdGuardHomeException, InterruptedException {
         if (millis == 0) {
-            setProtection(config, true, null);
+            setProtection(session, true, null);
         } else {
-            setProtection(config, false, millis);
+            setProtection(session, false, millis);
         }
     }
 
-    private void setProtection(AdGuardHomeConfiguration config, boolean enabled, @Nullable Long durationMillis)
+    private void setProtection(Session session, boolean enabled, @Nullable Long durationMillis)
             throws AdGuardHomeException, InterruptedException {
         JsonObject body = new JsonObject();
         body.addProperty("enabled", enabled);
         if (durationMillis != null) {
             body.addProperty("duration", durationMillis);
         }
-        post(config, "/protection", body);
+        post(session, "/protection", body);
     }
 
     /**
@@ -336,45 +352,44 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      * deprecated the older {@code POST /control/<feature>/enable|disable}, so the older form is only used when the
      * server does not know the new one.
      */
-    private void setFeature(AdGuardHomeConfiguration config, String featurePath, boolean enabled)
+    private void setFeature(Session session, String featurePath, boolean enabled)
             throws AdGuardHomeException, InterruptedException {
-        if (!useLegacyFeatureApi) {
+        if (!session.useLegacyFeatureApi) {
             JsonObject body = new JsonObject();
             body.addProperty("enabled", enabled);
             try {
-                send(config, HttpMethod.PUT, featurePath, body);
+                send(session, HttpMethod.PUT, featurePath, body);
                 return;
             } catch (AdGuardHomeException e) {
                 if (!e.isNotFound() && e.getHttpStatus() != HttpStatus.METHOD_NOT_ALLOWED_405) {
                     throw e;
                 }
                 logger.debug("AdGuard Home does not support PUT {}{}, using the legacy API", API_PATH, featurePath);
-                useLegacyFeatureApi = true;
+                session.useLegacyFeatureApi = true;
             }
         }
-        post(config, featurePath + (enabled ? "/enable" : "/disable"), null);
+        post(session, featurePath + (enabled ? "/enable" : "/disable"), null);
     }
 
-    private void setFiltering(AdGuardHomeConfiguration config, boolean enabled)
-            throws AdGuardHomeException, InterruptedException {
+    private void setFiltering(Session session, boolean enabled) throws AdGuardHomeException, InterruptedException {
         // The endpoint also sets the list update interval, so send back the interval the server reports.
-        JsonObject status = parseObject(get(config, "/filtering/status"));
+        JsonObject status = parseObject(get(session, "/filtering/status"));
         JsonObject body = new JsonObject();
         body.addProperty("enabled", enabled);
         JsonElement interval = status.get("interval");
         if (interval != null) {
             body.add("interval", interval);
         }
-        post(config, "/filtering/config", body);
+        post(session, "/filtering/config", body);
     }
 
     /**
      * Changes the {@code enabled} flag of a settings object while keeping all other settings unchanged.
      */
-    private void updateEnabled(AdGuardHomeConfiguration config, String readPath, String writePath, boolean enabled)
+    private void updateEnabled(Session session, String readPath, String writePath, boolean enabled)
             throws AdGuardHomeException, InterruptedException {
-        JsonObject settings = withEnabled(parseObject(get(config, readPath)), enabled);
-        send(config, HttpMethod.PUT, writePath, settings);
+        JsonObject settings = withEnabled(parseObject(get(session, readPath)), enabled);
+        send(session, HttpMethod.PUT, writePath, settings);
     }
 
     static JsonObject withEnabled(JsonObject settings, boolean enabled) {
@@ -383,29 +398,27 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         return copy;
     }
 
-    void refreshFilters(AdGuardHomeConfiguration config) throws AdGuardHomeException, InterruptedException {
+    void refreshFilters(Session session) throws AdGuardHomeException, InterruptedException {
         for (boolean allowlist : new boolean[] { false, true }) {
             JsonObject body = new JsonObject();
             body.addProperty("whitelist", allowlist);
-            post(config, "/filtering/refresh", body);
+            post(session, "/filtering/refresh", body);
         }
     }
 
-    void addBlocklist(AdGuardHomeConfiguration config, String name, String url)
-            throws AdGuardHomeException, InterruptedException {
+    void addBlocklist(Session session, String name, String url) throws AdGuardHomeException, InterruptedException {
         JsonObject body = new JsonObject();
         body.addProperty("name", name);
         body.addProperty("url", url);
         body.addProperty("whitelist", false);
-        post(config, "/filtering/add_url", body);
+        post(session, "/filtering/add_url", body);
     }
 
-    void removeBlocklist(AdGuardHomeConfiguration config, String url)
-            throws AdGuardHomeException, InterruptedException {
+    void removeBlocklist(Session session, String url) throws AdGuardHomeException, InterruptedException {
         JsonObject body = new JsonObject();
         body.addProperty("url", url);
         body.addProperty("whitelist", false);
-        post(config, "/filtering/remove_url", body);
+        post(session, "/filtering/remove_url", body);
     }
 
     /**
@@ -413,9 +426,9 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return {@code false} if no blocklist with this URL exists
      */
-    boolean setBlocklistEnabled(AdGuardHomeConfiguration config, String url, boolean enabled)
+    boolean setBlocklistEnabled(Session session, String url, boolean enabled)
             throws AdGuardHomeException, InterruptedException {
-        FilteringStatus status = parse(get(config, "/filtering/status"), FilteringStatus.class);
+        FilteringStatus status = parse(get(session, "/filtering/status"), FilteringStatus.class);
         FilteringStatus.Filter filter = findBlocklist(status, url);
         if (filter == null) {
             return false;
@@ -430,7 +443,7 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         body.addProperty("url", url);
         body.addProperty("whitelist", false);
         body.add("data", data);
-        post(config, "/filtering/set_url", body);
+        post(session, "/filtering/set_url", body);
         return true;
     }
 
@@ -439,15 +452,15 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return {@code false} if no client with this name exists
      */
-    boolean setClientSetting(AdGuardHomeConfiguration config, String clientName, ClientSetting setting, boolean enabled)
+    boolean setClientSetting(Session session, String clientName, ClientSetting setting, boolean enabled)
             throws AdGuardHomeException, InterruptedException {
-        JsonObject client = findClient(parseClients(get(config, "/clients")), clientName);
+        JsonObject client = findClient(parseClients(get(session, "/clients")), clientName);
         if (client == null) {
             return false;
         }
         boolean globalNeeded = usesGlobalSettings(client) && !(setting == ClientSetting.USE_GLOBAL_SETTINGS && enabled);
         @Nullable
-        GlobalSettings global = globalNeeded ? readGlobalSettings(config) : null;
+        GlobalSettings global = globalNeeded ? readGlobalSettings(session) : null;
         JsonObject data = withClientSetting(client, setting, enabled, global);
         if (data == null) {
             return true;
@@ -456,7 +469,7 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         JsonObject body = new JsonObject();
         body.addProperty("name", clientName);
         body.add("data", data);
-        post(config, "/clients/update", body);
+        post(session, "/clients/update", body);
         return true;
     }
 
@@ -477,13 +490,22 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         }
     }
 
-    private GlobalSettings readGlobalSettings(AdGuardHomeConfiguration config)
-            throws AdGuardHomeException, InterruptedException {
-        return new GlobalSettings(
-                Boolean.TRUE.equals(parse(get(config, "/filtering/status"), FilteringStatus.class).enabled),
-                Boolean.TRUE.equals(parse(get(config, "/safebrowsing/status"), ToggleStatus.class).enabled),
-                Boolean.TRUE.equals(parse(get(config, "/parental/status"), ToggleStatus.class).enabled),
-                parseObject(get(config, "/safesearch/status")));
+    private GlobalSettings readGlobalSettings(Session session) throws AdGuardHomeException, InterruptedException {
+        JsonObject safeSearch = parseObject(get(session, "/safesearch/status"));
+        requireState(getBoolean(safeSearch, "enabled"));
+        return new GlobalSettings(requireState(parse(get(session, "/filtering/status"), FilteringStatus.class).enabled),
+                requireState(parse(get(session, "/safebrowsing/status"), ToggleStatus.class).enabled),
+                requireState(parse(get(session, "/parental/status"), ToggleStatus.class).enabled), safeSearch);
+    }
+
+    /**
+     * Global settings are copied to clients, so a missing state must not be taken as disabled.
+     */
+    private static boolean requireState(@Nullable Boolean enabled) throws AdGuardHomeException {
+        if (enabled == null) {
+            throw invalidResponse(null);
+        }
+        return enabled;
     }
 
     /**
@@ -659,7 +681,7 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return the channel ID base of each client name
      */
-    private Map<String, String> updateClientChannels(List<String> clientNames) {
+    private Map<String, String> updateClientChannels(Session session, List<String> clientNames) {
         List<Channel> channels = getThing().getChannels();
         Map<String, String> existingIds = new HashMap<>();
         for (Channel channel : channels) {
@@ -669,7 +691,7 @@ public class AdGuardHomeHandler extends BaseThingHandler {
             }
         }
         Map<String, String> ids = assignClientChannelIds(clientNames, existingIds);
-        if (!active) {
+        if (!isCurrent(session)) {
             return ids;
         }
 
@@ -716,24 +738,23 @@ public class AdGuardHomeHandler extends BaseThingHandler {
 
     // Polling
 
-    private void poll() {
-        if (!active) {
+    private void poll(Session session) {
+        if (!isCurrent(session)) {
             return;
         }
-        AdGuardHomeConfiguration config = this.config;
         try {
-            ServerStatus status = parse(get(config, "/status"), ServerStatus.class);
-            if (!active) {
+            ServerStatus status = parse(get(session, "/status"), ServerStatus.class);
+            if (!isCurrent(session)) {
                 return;
             }
             updateStatus(ThingStatus.ONLINE);
-            updateServerStatusChannels(status);
-            updateServerProperties(status);
+            updateServerStatusChannels(session, status);
+            updateServerProperties(session, status);
 
             // The client list is always read, since it decides which client channels exist.
-            String clientsJson = getOptionalRaw(config, "/clients");
+            String clientsJson = getOptionalRaw(session, "/clients");
             List<JsonObject> clients = clientsJson == null ? List.of() : parseClients(clientsJson);
-            Map<String, String> clientChannelIds = updateClientChannels(clients.stream()
+            Map<String, String> clientChannelIds = updateClientChannels(session, clients.stream()
                     .map(client -> Objects.requireNonNull(getString(client, "name"))).sorted().toList());
             boolean clientUsesGlobalSettings = clients.stream().anyMatch(AdGuardHomeHandler::usesGlobalSettings);
 
@@ -746,35 +767,36 @@ public class AdGuardHomeHandler extends BaseThingHandler {
                 @Nullable
                 Boolean global = switch (setting) {
                     case USE_GLOBAL_SETTINGS -> null;
-                    case FILTERING -> pollFiltering(config, globalNeeded);
+                    case FILTERING -> pollFiltering(session, globalNeeded);
                     case SAFE_BROWSING ->
-                        pollToggle(config, CHANNEL_SAFE_BROWSING, "/safebrowsing/status", globalNeeded);
+                        pollToggle(session, CHANNEL_SAFE_BROWSING, "/safebrowsing/status", globalNeeded);
                     case PARENTAL_CONTROL ->
-                        pollToggle(config, CHANNEL_PARENTAL_CONTROL, "/parental/status", globalNeeded);
-                    case SAFE_SEARCH -> pollToggle(config, CHANNEL_SAFE_SEARCH, "/safesearch/status", globalNeeded);
+                        pollToggle(session, CHANNEL_PARENTAL_CONTROL, "/parental/status", globalNeeded);
+                    case SAFE_SEARCH -> pollToggle(session, CHANNEL_SAFE_SEARCH, "/safesearch/status", globalNeeded);
                 };
                 if (clientChannelLinked) {
                     for (JsonObject client : clients) {
                         String baseId = clientChannelIds.get(getString(client, "name"));
                         if (baseId != null) {
-                            publish(setting.channelId(baseId), toOnOff(getClientState(client, setting, global)));
+                            publish(session, setting.channelId(baseId),
+                                    toOnOff(getClientState(client, setting, global)));
                         }
                     }
                 }
             }
-            pollToggle(config, CHANNEL_QUERY_LOG, "/querylog/config", false);
+            pollToggle(session, CHANNEL_QUERY_LOG, "/querylog/config", false);
             if (isAnyLinked(STATISTICS_CHANNELS)) {
-                updateStatisticsChannels(getOptional(config, "/stats", Statistics.class));
+                updateStatisticsChannels(session, getOptional(session, "/stats", Statistics.class));
             }
             if (isAnyLinked(VERSION_CHANNELS)) {
-                Instant lastCheck = lastVersionCheck;
+                Instant lastCheck = session.lastVersionCheck;
                 if (lastCheck == null || lastCheck.plus(VERSION_CHECK_INTERVAL).isBefore(Instant.now())) {
-                    checkVersion(config, false);
+                    checkVersion(session, false);
                 }
-                updateVersionChannels(status.version, lastVersionInfo);
+                updateVersionChannels(session, status.version, session.lastVersionInfo);
             }
         } catch (AdGuardHomeException e) {
-            if (active) {
+            if (isCurrent(session)) {
                 updateStatus(e.getStatusDetail(), e.getMessage());
             }
         } catch (InterruptedException e) {
@@ -787,15 +809,15 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return whether filtering is enabled, or {@code null} if it was not read or is unknown
      */
-    private @Nullable Boolean pollFiltering(AdGuardHomeConfiguration config, boolean needed)
+    private @Nullable Boolean pollFiltering(Session session, boolean needed)
             throws AdGuardHomeException, InterruptedException {
         if (!needed && !isAnyLinked(FILTERING_CHANNELS)) {
             return null;
         }
-        FilteringStatus filtering = getOptional(config, "/filtering/status", FilteringStatus.class);
+        FilteringStatus filtering = getOptional(session, "/filtering/status", FilteringStatus.class);
         Boolean enabled = filtering == null ? null : filtering.enabled;
-        publish(CHANNEL_FILTERING, toOnOff(enabled));
-        publish(CHANNEL_RULES_COUNT, toDecimal(filtering == null ? null : activeRulesCount(filtering)));
+        publish(session, CHANNEL_FILTERING, toOnOff(enabled));
+        publish(session, CHANNEL_RULES_COUNT, toDecimal(filtering == null ? null : activeRulesCount(filtering)));
         return enabled;
     }
 
@@ -804,24 +826,23 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return whether the feature is enabled, or {@code null} if it was not read or is unknown
      */
-    private @Nullable Boolean pollToggle(AdGuardHomeConfiguration config, String channelId, String path, boolean needed)
+    private @Nullable Boolean pollToggle(Session session, String channelId, String path, boolean needed)
             throws AdGuardHomeException, InterruptedException {
         if (!needed && !isLinked(channelId)) {
             return null;
         }
-        ToggleStatus status = getOptional(config, path, ToggleStatus.class);
+        ToggleStatus status = getOptional(session, path, ToggleStatus.class);
         Boolean enabled = status == null ? null : status.enabled;
-        publish(channelId, toOnOff(enabled));
+        publish(session, channelId, toOnOff(enabled));
         return enabled;
     }
 
-    private void checkVersion(AdGuardHomeConfiguration config, boolean recheckNow)
-            throws AdGuardHomeException, InterruptedException {
+    private void checkVersion(Session session, boolean recheckNow) throws AdGuardHomeException, InterruptedException {
         JsonObject body = new JsonObject();
         body.addProperty("recheck_now", recheckNow);
         VersionInfo versionInfo;
         try {
-            versionInfo = parse(post(config, "/version.json", body), VersionInfo.class);
+            versionInfo = parse(post(session, "/version.json", body), VersionInfo.class);
         } catch (AdGuardHomeException e) {
             // The server answers with an error when it cannot reach the update server.
             if (!e.isRejected() && e.getHttpStatus() < 500) {
@@ -830,54 +851,55 @@ public class AdGuardHomeHandler extends BaseThingHandler {
             logger.debug("AdGuard Home update check failed with HTTP status {}", e.getHttpStatus());
             versionInfo = null;
         }
-        lastVersionInfo = versionInfo;
-        lastVersionCheck = Instant.now();
+        session.lastVersionInfo = versionInfo;
+        session.lastVersionCheck = Instant.now();
     }
 
     private boolean isAnyLinked(Set<String> channelIds) {
         return channelIds.stream().anyMatch(this::isLinked);
     }
 
-    private void updateServerStatusChannels(ServerStatus status) {
-        publish(CHANNEL_PROTECTION, toOnOff(status.protectionEnabled));
-        publish(CHANNEL_RUNNING, toOnOff(status.running));
+    private void updateServerStatusChannels(Session session, ServerStatus status) {
+        publish(session, CHANNEL_PROTECTION, toOnOff(status.protectionEnabled));
+        publish(session, CHANNEL_RUNNING, toOnOff(status.running));
         Double pauseMillis = status.protectionDisabledDuration;
-        publish(CHANNEL_PROTECTION_PAUSE,
+        publish(session, CHANNEL_PROTECTION_PAUSE,
                 pauseMillis == null ? UnDefType.UNDEF : new QuantityType<>(pauseMillis / 1000, Units.SECOND));
     }
 
-    private void updateServerProperties(ServerStatus status) {
+    private void updateServerProperties(Session session, ServerStatus status) {
         String version = status.version;
         Map<String, String> properties = version == null || version.isBlank() ? Map.of()
                 : Map.of(Thing.PROPERTY_FIRMWARE_VERSION, version);
-        if (!properties.equals(lastProperties)) {
+        if (isCurrent(session) && !properties.equals(session.lastProperties)) {
             updateProperties(properties);
-            lastProperties = properties;
+            session.lastProperties = properties;
         }
     }
 
-    private void updateStatisticsChannels(@Nullable Statistics stats) {
+    private void updateStatisticsChannels(Session session, @Nullable Statistics stats) {
         if (stats == null) {
-            STATISTICS_CHANNELS.forEach(channelId -> publish(channelId, UnDefType.UNDEF));
+            STATISTICS_CHANNELS.forEach(channelId -> publish(session, channelId, UnDefType.UNDEF));
             return;
         }
-        publish(CHANNEL_DNS_QUERIES, toDecimal(stats.numDnsQueries));
-        publish(CHANNEL_BLOCKED_QUERIES, toDecimal(stats.numBlockedFiltering));
-        publish(CHANNEL_SAFE_BROWSING_BLOCKED, toDecimal(stats.numReplacedSafebrowsing));
-        publish(CHANNEL_PARENTAL_BLOCKED, toDecimal(stats.numReplacedParental));
-        publish(CHANNEL_SAFE_SEARCH_ENFORCED, toDecimal(stats.numReplacedSafesearch));
-        publish(CHANNEL_BLOCKED_RATIO, toQuantity(blockedRatio(stats), Units.PERCENT));
+        publish(session, CHANNEL_DNS_QUERIES, toDecimal(stats.numDnsQueries));
+        publish(session, CHANNEL_BLOCKED_QUERIES, toDecimal(stats.numBlockedFiltering));
+        publish(session, CHANNEL_SAFE_BROWSING_BLOCKED, toDecimal(stats.numReplacedSafebrowsing));
+        publish(session, CHANNEL_PARENTAL_BLOCKED, toDecimal(stats.numReplacedParental));
+        publish(session, CHANNEL_SAFE_SEARCH_ENFORCED, toDecimal(stats.numReplacedSafesearch));
+        publish(session, CHANNEL_BLOCKED_RATIO, toQuantity(blockedRatio(stats), Units.PERCENT));
         Double seconds = stats.avgProcessingTime;
-        publish(CHANNEL_AVERAGE_PROCESSING_TIME,
+        publish(session, CHANNEL_AVERAGE_PROCESSING_TIME,
                 toQuantity(seconds == null ? null : seconds * 1000, MetricPrefix.MILLI(Units.SECOND)));
     }
 
-    private void updateVersionChannels(@Nullable String currentVersion, @Nullable VersionInfo versionInfo) {
+    private void updateVersionChannels(Session session, @Nullable String currentVersion,
+            @Nullable VersionInfo versionInfo) {
         String latestVersion = versionInfo == null || Boolean.TRUE.equals(versionInfo.disabled) ? null
                 : versionInfo.newVersion;
-        publish(CHANNEL_LATEST_VERSION,
+        publish(session, CHANNEL_LATEST_VERSION,
                 latestVersion == null || latestVersion.isBlank() ? UnDefType.UNDEF : new StringType(latestVersion));
-        publish(CHANNEL_UPDATE_AVAILABLE, toOnOff(isUpdateAvailable(currentVersion, versionInfo)));
+        publish(session, CHANNEL_UPDATE_AVAILABLE, toOnOff(isUpdateAvailable(currentVersion, versionInfo)));
     }
 
     /**
@@ -917,11 +939,11 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         return newVersion != null && !newVersion.isBlank() && !newVersion.equals(currentVersion);
     }
 
-    private void publish(String channelId, State state) {
-        if (!active) {
+    private void publish(Session session, String channelId, State state) {
+        if (!isCurrent(session)) {
             return;
         }
-        lastStates.put(channelId, state);
+        session.lastStates.put(channelId, state);
         updateState(channelId, state);
     }
 
@@ -939,19 +961,23 @@ public class AdGuardHomeHandler extends BaseThingHandler {
 
     // HTTP
 
-    AdGuardHomeConfiguration getConfiguration() {
-        return config;
+    /**
+     * @return the current session, or {@code null} if the handler is not initialized
+     */
+    @Nullable
+    Session getSession() {
+        return currentSession;
     }
 
-    boolean isActive() {
-        return active;
+    private boolean isCurrent(Session session) {
+        return session.equals(currentSession);
     }
 
     /**
      * Polls the server right away so channels reflect a change made by a rule action.
      */
-    void refreshAfterAction() {
-        scheduler.execute(this::poll);
+    void refreshAfterAction(Session session) {
+        scheduler.execute(() -> poll(session));
     }
 
     /**
@@ -959,9 +985,9 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return the parsed response, or {@code null} if the server does not know the endpoint
      */
-    private <T> @Nullable T getOptional(AdGuardHomeConfiguration config, String path, Class<T> type)
+    private <T> @Nullable T getOptional(Session session, String path, Class<T> type)
             throws AdGuardHomeException, InterruptedException {
-        String json = getOptionalRaw(config, path);
+        String json = getOptionalRaw(session, path);
         return json == null ? null : parse(json, type);
     }
 
@@ -970,10 +996,10 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      *
      * @return the response body, or {@code null} if the server does not know the endpoint
      */
-    private @Nullable String getOptionalRaw(AdGuardHomeConfiguration config, String path)
+    private @Nullable String getOptionalRaw(Session session, String path)
             throws AdGuardHomeException, InterruptedException {
         try {
-            return get(config, path);
+            return get(session, path);
         } catch (AdGuardHomeException e) {
             if (e.isNotFound()) {
                 logger.debug("AdGuard Home does not support {}{}", API_PATH, path);
@@ -983,13 +1009,13 @@ public class AdGuardHomeHandler extends BaseThingHandler {
         }
     }
 
-    private String get(AdGuardHomeConfiguration config, String path) throws AdGuardHomeException, InterruptedException {
-        return send(config, HttpMethod.GET, path, null);
+    private String get(Session session, String path) throws AdGuardHomeException, InterruptedException {
+        return send(session, HttpMethod.GET, path, null);
     }
 
-    private String post(AdGuardHomeConfiguration config, String path, @Nullable JsonObject body)
+    private String post(Session session, String path, @Nullable JsonObject body)
             throws AdGuardHomeException, InterruptedException {
-        return send(config, HttpMethod.POST, path, body);
+        return send(session, HttpMethod.POST, path, body);
     }
 
     /**
@@ -999,8 +1025,9 @@ public class AdGuardHomeHandler extends BaseThingHandler {
      * @param body the JSON request body, or {@code null} to send a request without body
      * @return the response body
      */
-    private String send(AdGuardHomeConfiguration config, HttpMethod method, String path, @Nullable JsonObject body)
+    private String send(Session session, HttpMethod method, String path, @Nullable JsonObject body)
             throws AdGuardHomeException, InterruptedException {
+        AdGuardHomeConfiguration config = session.config;
         // Redirects are not followed so the credentials are never sent to another location.
         Request request = httpClient.newRequest(config.hostname.trim(), config.port)
                 .scheme(config.useHttps ? "https" : "http").method(method).path(API_PATH + path).followRedirects(false)

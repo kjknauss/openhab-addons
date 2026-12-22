@@ -51,22 +51,23 @@ public class AdGuardHomeActions implements ThingActions {
 
     @FunctionalInterface
     private interface Operation {
-        boolean run(AdGuardHomeHandler handler, AdGuardHomeConfiguration config)
+        boolean run(AdGuardHomeHandler handler, AdGuardHomeHandler.Session session)
                 throws AdGuardHomeException, InterruptedException;
     }
 
     private boolean execute(String name, Operation operation) {
         AdGuardHomeHandler handler = this.handler;
-        if (handler == null || !handler.isActive()) {
+        AdGuardHomeHandler.Session session = handler == null ? null : handler.getSession();
+        if (handler == null || session == null) {
             logger.debug("Action {} skipped because the handler is not active", name);
             return false;
         }
         try {
-            boolean success = operation.run(handler, handler.getConfiguration());
-            handler.refreshAfterAction();
+            boolean success = operation.run(handler, session);
+            handler.refreshAfterAction(session);
             return success;
         } catch (AdGuardHomeException e) {
-            logger.warn("AdGuard Home action {} failed: {}", name, e.getMessage());
+            handler.handleCommandFailure(session, name, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -79,8 +80,8 @@ public class AdGuardHomeActions implements ThingActions {
         if (seconds < 0) {
             return false;
         }
-        return execute("pauseProtection", (handler, config) -> {
-            handler.pauseProtection(config, seconds * 1000);
+        return execute("pauseProtection", (handler, session) -> {
+            handler.pauseProtection(session, seconds * 1000);
             return true;
         });
     }
@@ -91,8 +92,8 @@ public class AdGuardHomeActions implements ThingActions {
 
     @RuleAction(label = "@text/action.refresh-filters.label", description = "@text/action.refresh-filters.description")
     public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean refreshFilters() {
-        return execute("refreshFilters", (handler, config) -> {
-            handler.refreshFilters(config);
+        return execute("refreshFilters", (handler, session) -> {
+            handler.refreshFilters(session);
             return true;
         });
     }
@@ -105,8 +106,8 @@ public class AdGuardHomeActions implements ThingActions {
     public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean addBlocklist(
             @ActionInput(name = "name", label = "@text/action.input.name.label", description = "@text/action.input.name.description") String name,
             @ActionInput(name = "url", label = "@text/action.input.url.label", description = "@text/action.input.url.description") String url) {
-        return execute("addBlocklist", (handler, config) -> {
-            handler.addBlocklist(config, name, url);
+        return execute("addBlocklist", (handler, session) -> {
+            handler.addBlocklist(session, name, url);
             return true;
         });
     }
@@ -118,8 +119,8 @@ public class AdGuardHomeActions implements ThingActions {
     @RuleAction(label = "@text/action.remove-blocklist.label", description = "@text/action.remove-blocklist.description")
     public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean removeBlocklist(
             @ActionInput(name = "url", label = "@text/action.input.url.label", description = "@text/action.input.url.description") String url) {
-        return execute("removeBlocklist", (handler, config) -> {
-            handler.removeBlocklist(config, url);
+        return execute("removeBlocklist", (handler, session) -> {
+            handler.removeBlocklist(session, url);
             return true;
         });
     }
@@ -131,7 +132,7 @@ public class AdGuardHomeActions implements ThingActions {
     @RuleAction(label = "@text/action.enable-blocklist.label", description = "@text/action.enable-blocklist.description")
     public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean enableBlocklist(
             @ActionInput(name = "url", label = "@text/action.input.url.label", description = "@text/action.input.url.description") String url) {
-        return execute("enableBlocklist", (handler, config) -> handler.setBlocklistEnabled(config, url, true));
+        return execute("enableBlocklist", (handler, session) -> handler.setBlocklistEnabled(session, url, true));
     }
 
     public static boolean enableBlocklist(ThingActions actions, String url) {
@@ -141,7 +142,7 @@ public class AdGuardHomeActions implements ThingActions {
     @RuleAction(label = "@text/action.disable-blocklist.label", description = "@text/action.disable-blocklist.description")
     public @ActionOutput(type = "java.lang.Boolean", label = "@text/action.output.success.label") boolean disableBlocklist(
             @ActionInput(name = "url", label = "@text/action.input.url.label", description = "@text/action.input.url.description") String url) {
-        return execute("disableBlocklist", (handler, config) -> handler.setBlocklistEnabled(config, url, false));
+        return execute("disableBlocklist", (handler, session) -> handler.setBlocklistEnabled(session, url, false));
     }
 
     public static boolean disableBlocklist(ThingActions actions, String url) {
